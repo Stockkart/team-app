@@ -28,6 +28,8 @@ permissions:
 env:
   EXPO_PUBLIC_API_URL: ${{ vars.EXPO_PUBLIC_API_URL }}
   EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: ${{ vars.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID }}
+  # Optional: the web dashboard when it is not on the API's host ("Forgot password?" opens it).
+  EXPO_PUBLIC_WEB_URL: ${{ vars.EXPO_PUBLIC_WEB_URL }}
   EXPO_NO_TELEMETRY: 1
   PLAY_TRACK: ${{ inputs.track || 'internal' }}
 
