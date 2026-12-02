@@ -564,6 +564,7 @@ describe('Icon', () => {
       'lock',
       'arrowIn',
       'arrowOut',
+      'calendar',
     ]);
   });
 

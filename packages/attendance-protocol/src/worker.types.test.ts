@@ -38,7 +38,7 @@ describe('worker wire types', () => {
   });
 
   it('knows exactly the three modules of this version and the four new notification types', () => {
-    expect(MODULE_KEYS).toEqual(['ATTENDANCE', 'HISTORY', 'PROFILE']);
+    expect(MODULE_KEYS).toEqual(['ATTENDANCE', 'HISTORY', 'LEAVE', 'PROFILE']);
     expect(isModuleKey('ATTENDANCE')).toBe(true);
     expect(isModuleKey('PAYSLIPS')).toBe(false);
     expect(isModuleKey('')).toBe(false);
@@ -214,10 +214,15 @@ describe('worker wire types', () => {
 describe('ModuleKey: the runtime list is the type (R6.4, R6.6, DD10)', () => {
   it('MODULE_KEYS names every member of the ModuleKey union once, in WorkerModules.forShop order', () => {
     // Adding or removing a member of `ModuleKey` without touching `MODULE_KEYS` fails to compile here.
-    const everyMember: Record<ModuleKey, true> = { ATTENDANCE: true, HISTORY: true, PROFILE: true };
+    const everyMember: Record<ModuleKey, true> = {
+      ATTENDANCE: true,
+      HISTORY: true,
+      LEAVE: true,
+      PROFILE: true,
+    };
     expect([...MODULE_KEYS]).toEqual(Object.keys(everyMember));
     expect(new Set(MODULE_KEYS).size).toBe(MODULE_KEYS.length);
-    expect(MODULE_KEYS).toEqual(['ATTENDANCE', 'HISTORY', 'PROFILE']);
+    expect(MODULE_KEYS).toEqual(['ATTENDANCE', 'HISTORY', 'LEAVE', 'PROFILE']);
   });
 
   it('isModuleKey accepts exactly MODULE_KEYS: not a lower-case key, a prototype name, or a key of a later version', () => {
@@ -226,7 +231,14 @@ describe('ModuleKey: the runtime list is the type (R6.4, R6.6, DD10)', () => {
       expect(isModuleKey(key.toLowerCase())).toBe(false);
       expect(isModuleKey(` ${key}`)).toBe(false);
     }
-    for (const notAKey of ['toString', 'constructor', '__proto__', 'length', 'PAYSLIPS', 'LEAVE']) {
+    for (const notAKey of [
+      'toString',
+      'constructor',
+      '__proto__',
+      'length',
+      'PAYSLIPS',
+      'ADVANCES',
+    ]) {
       expect(isModuleKey(notAKey)).toBe(false);
     }
   });

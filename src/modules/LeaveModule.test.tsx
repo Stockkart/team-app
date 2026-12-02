@@ -1,0 +1,238 @@
+/**
+ * The Leave module (team-app-requests-notices R1): balances and requests from
+ * `GET /hr/worker/leave-requests`, cancelling an own request after the confirm sheet, and the ask
+ * form with its preview and the server's refusals word for word.
+ *
+ * **Validates: Requirements R1.2, R1.3, R1.4, R1.6**
+ */
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import type {
+  LeavePreviewResponse,
+  LeaveRequestResponse,
+  MyLeaveResponse,
+} from '@stockkart/attendance-protocol';
+
+import { renderThemed } from '../../test-support/render';
+import { NotReachable, ServerRefusal } from '../api/transport';
+import type { AppDeps } from '../app/deps';
+import type { ShellActions } from '../app/useAppState';
+import { t } from '../i18n';
+import { balanceLine, daysText, LeaveModule, rangeText } from './LeaveModule';
+
+vi.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
+
+afterEach(cleanup);
+
+/** 2026-12-08 10:00 IST. */
+const NOW = Date.UTC(2026, 11, 8, 4, 30, 0);
+
+function request(id: string, extra: Partial<LeaveRequestResponse> = {}): LeaveRequestResponse {
+  return {
+    id,
+    employeeId: 'e1',
+    leaveTypeId: 'casual',
+    leaveTypeName: 'Casual',
+    fromDate: '2026-12-10',
+    toDate: '2026-12-11',
+    halfDay: false,
+    days: 2,
+    status: 'PENDING',
+    ...extra,
+  };
+}
+
+const LEAVE: MyLeaveResponse = {
+  balances: {
+    employeeId: 'e1',
+    code: 'EMP-015',
+    name: 'Priya Sharma',
+    leaveYear: '2026',
+    balances: [
+      {
+        leaveTypeId: 'casual',
+        leaveTypeName: 'Casual',
+        paid: true,
+        quota: 1,
+        used: 0,
+        available: 1,
+      },
+      { leaveTypeId: 'unpaid', leaveTypeName: 'Unpaid leave', paid: false, used: 0 },
+    ],
+  },
+  requests: [
+    request('r1'),
+    request('r2', {
+      status: 'REJECTED',
+      fromDate: '2026-11-03',
+      toDate: '2026-11-03',
+      days: 1,
+      decisionNote: 'Stock count that day',
+    }),
+  ],
+};
+
+function harness(
+  options: {
+    leave?: MyLeaveResponse | Error;
+    preview?: LeavePreviewResponse | Error;
+    send?: LeaveRequestResponse | Error;
+    confirm?: boolean;
+  } = {},
+) {
+  const answer = <T,>(value: T | Error) =>
+    vi.fn(async () => {
+      if (value instanceof Error) {
+        throw value;
+      }
+      return value;
+    });
+  const account = {
+    myLeave: answer(options.leave ?? LEAVE),
+    previewLeave: answer(
+      options.preview ?? {
+        days: 1,
+        paid: true,
+        available: 1,
+        exceedsBalance: false,
+        leaveYear: '2026',
+      },
+    ),
+    requestLeave: answer(options.send ?? request('r3')),
+    cancelLeave: vi.fn(async (id: string) => request(id, { status: 'CANCELLED' })),
+  };
+  const deps = { account } as unknown as AppDeps;
+  const shell: ShellActions = {
+    refresh: vi.fn(async () => undefined),
+    apply: vi.fn(async () => undefined),
+    handleError: vi.fn(() => false),
+    confirm: vi.fn(async () => options.confirm ?? true),
+  };
+  const onBack = vi.fn();
+  renderThemed(<LeaveModule deps={deps} shell={shell} onBack={onBack} now={() => NOW} />);
+  return { account, shell, onBack };
+}
+
+describe('helpers', () => {
+  it('words days, balances and ranges plainly', () => {
+    expect([daysText(0.5), daysText(1), daysText(2.5)]).toEqual(['Half day', '1 day', '2.5 days']);
+    expect(
+      balanceLine({ leaveTypeId: 'c', leaveTypeName: 'C', paid: true, used: 0, available: 3 }),
+    ).toBe('Paid · 3 days left');
+    expect(balanceLine({ leaveTypeId: 'c', leaveTypeName: 'C', paid: true, used: 0 })).toBe(
+      'Paid · no limit',
+    );
+    expect(balanceLine({ leaveTypeId: 'u', leaveTypeName: 'U', paid: false, used: 0 })).toBe(
+      'Unpaid · no limit',
+    );
+    expect(rangeText('2026-12-10', '2026-12-10')).not.toContain('–');
+    expect(rangeText('2026-12-10', '2026-12-11')).toContain('–');
+  });
+});
+
+describe('LeaveModule list', () => {
+  it('shows the balances and each request with its status and the manager note', async () => {
+    harness();
+    expect(await screen.findByText('Paid · 1 day left')).toBeTruthy();
+    expect(screen.getByText('Unpaid · no limit')).toBeTruthy();
+    const rows = screen.getByTestId('leave-requests');
+    expect(within(rows).getByText(t('leave.statusPending'))).toBeTruthy();
+    expect(within(rows).getByText(t('leave.statusRejected'))).toBeTruthy();
+    expect(within(rows).getByText(/Note: Stock count that day/)).toBeTruthy();
+  });
+
+  it('cancels a pending request after the confirm sheet and reads the list again', async () => {
+    const h = harness();
+    fireEvent.click(await screen.findByTestId('leave-request-r1'));
+    await waitFor(() => expect(h.account.cancelLeave).toHaveBeenCalledWith('r1'));
+    expect(h.shell.confirm).toHaveBeenCalledWith(
+      expect.objectContaining({ question: t('leave.cancelQuestion') }),
+    );
+    await waitFor(() => expect(h.account.myLeave).toHaveBeenCalledTimes(2));
+    expect(await screen.findByText(t('leave.cancelled'))).toBeTruthy();
+  });
+
+  it('does nothing when the worker keeps it, and a rejected request cannot be cancelled', async () => {
+    const h = harness({ confirm: false });
+    fireEvent.click(await screen.findByTestId('leave-request-r1'));
+    await waitFor(() => expect(h.shell.confirm).toHaveBeenCalled());
+    fireEvent.click(screen.getByTestId('leave-request-r2'));
+    expect(h.shell.confirm).toHaveBeenCalledTimes(1);
+    expect(h.account.cancelLeave).not.toHaveBeenCalled();
+  });
+
+  it('says so when the server cannot be reached', async () => {
+    harness({ leave: new NotReachable('CONNECTION') });
+    expect(await screen.findByText(t('leave.notReachable'))).toBeTruthy();
+  });
+});
+
+describe('LeaveModule ask form', () => {
+  it('previews the chosen type and sends the request, then the list says it was sent', async () => {
+    const h = harness();
+    fireEvent.click(await screen.findByTestId('leave-ask'));
+    fireEvent.click(await screen.findByTestId('ask-leave-type-casual'));
+    await waitFor(() =>
+      expect(h.account.previewLeave).toHaveBeenLastCalledWith({
+        leaveTypeId: 'casual',
+        fromDate: '2026-12-08',
+        toDate: '2026-12-08',
+        halfDay: false,
+      }),
+    );
+    // A later To date: the preview follows, and Half day is no longer offered.
+    fireEvent.click(screen.getByTestId('ask-leave-to-later'));
+    await waitFor(() =>
+      expect(h.account.previewLeave).toHaveBeenLastCalledWith(
+        expect.objectContaining({ toDate: '2026-12-09' }),
+      ),
+    );
+    expect(screen.getByText(t('leave.halfDayOnlyOneDay'))).toBeTruthy();
+
+    fireEvent.change(screen.getByTestId('ask-leave-reason-input'), {
+      target: { value: 'Wedding' },
+    });
+    fireEvent.click(screen.getByTestId('leave-send'));
+    await waitFor(() =>
+      expect(h.account.requestLeave).toHaveBeenCalledWith({
+        leaveTypeId: 'casual',
+        fromDate: '2026-12-08',
+        toDate: '2026-12-09',
+        halfDay: false,
+        reason: 'Wedding',
+      }),
+    );
+    expect(await screen.findByText(t('leave.sent'))).toBeTruthy();
+  });
+
+  it('stops a paid type over its balance and points to unpaid leave', async () => {
+    const h = harness({
+      preview: { days: 2, paid: true, available: 1, exceedsBalance: true, leaveYear: '2026' },
+    });
+    fireEvent.click(await screen.findByTestId('leave-ask'));
+    fireEvent.click(await screen.findByTestId('ask-leave-type-casual'));
+    expect(await screen.findByText(/Not enough Casual left/)).toBeTruthy();
+    fireEvent.click(screen.getByTestId('leave-send'));
+    expect(h.account.requestLeave).not.toHaveBeenCalled();
+  });
+
+  it("shows the server's refusal word for word", async () => {
+    harness({ send: new ServerRefusal(409, 'You already have leave on these dates') });
+    fireEvent.click(await screen.findByTestId('leave-ask'));
+    fireEvent.click(await screen.findByTestId('ask-leave-type-unpaid'));
+    fireEvent.click(screen.getByTestId('leave-send'));
+    expect(await screen.findByText('You already have leave on these dates')).toBeTruthy();
+  });
+
+  it('asks for a type before sending', async () => {
+    const h = harness();
+    fireEvent.click(await screen.findByTestId('leave-ask'));
+    await screen.findByTestId('ask-leave-type-casual');
+    fireEvent.click(screen.getByTestId('leave-send'));
+    expect(await screen.findByText(t('leave.pickType'))).toBeTruthy();
+    expect(h.account.requestLeave).not.toHaveBeenCalled();
+  });
+});

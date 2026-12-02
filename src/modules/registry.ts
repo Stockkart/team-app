@@ -7,7 +7,7 @@
  *   never shown, D10);
  * - a key this version knows (`MODULES`) opens its module route; `ATTENDANCE` is the one `large`
  *   tile and carries today's status line (R6.5); each carries the `tint` of its icon circle
- *   (R12.15: Attendance `brandSoft`, History `successSoft`, Profile `accent`);
+ *   (R12.15: Attendance `brandSoft`, History `successSoft`, Leave `brandSoft`, Profile `accent`);
  * - a key this version does not know becomes an `update` tile that says "Update the app to use
  *   this." when tapped and never navigates (R6.6), on the `UNKNOWN_MODULE_TINT` circle;
  * - a key the server repeats is drawn once (the server removes duplicates; the app does too so a
@@ -27,7 +27,7 @@ export interface ModuleDef {
   /** The string id of the tile label (`t(label)`). */
   label: StringId;
   /** The route the tile opens. */
-  screen: 'Attendance' | 'History' | 'Profile';
+  screen: 'Attendance' | 'History' | 'Leave' | 'Profile';
   size: ModuleTileSize;
   /** The tint of the tile's icon circle (R12.15). */
   tint: ModuleTileTint;
@@ -50,6 +50,13 @@ export const MODULES: Record<ModuleKey, ModuleDef> = {
     screen: 'History',
     size: 'half',
     tint: 'successSoft',
+  },
+  LEAVE: {
+    icon: 'calendar',
+    label: 'module.leave',
+    screen: 'Leave',
+    size: 'half',
+    tint: 'brandSoft',
   },
   PROFILE: {
     icon: 'person',

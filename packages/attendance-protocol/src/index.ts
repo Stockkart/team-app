@@ -132,6 +132,18 @@ export type {
 } from './worker.types.js';
 export { MODULE_KEYS, WORKER_NOTIFICATION_TYPES, isModuleKey } from './worker.types.js';
 
+export type {
+  LeaveBalance,
+  LeaveBalanceRow,
+  LeaveOrigin,
+  LeavePreviewResponse,
+  LeaveRequestResponse,
+  LeaveRequestStatus,
+  MyLeaveResponse,
+  RequestLeaveRequest,
+} from './leave.types.js';
+export { MAX_LEAVE_DAYS, MAX_LEAVE_TEXT_LENGTH, isCancellable } from './leave.types.js';
+
 export {
   OAUTH_ACCOUNT_NOT_FOUND,
   OAUTH_ACCOUNT_NOT_FOUND_CODE,

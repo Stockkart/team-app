@@ -53,6 +53,7 @@ import {
   EditDetailsScreen,
   HistoryModule,
   JoinShopScreen,
+  LeaveModule,
   OfflineScreen,
   PairScreen,
   PhoneAndPhotoScreen,
@@ -399,6 +400,13 @@ function homeGroup(route: Extract<AppRoute, { name: 'Home' }>, ctx: GroupContext
           </Refocus>
         )}
       </Stack.Screen>
+      <Stack.Screen name={ROUTES.Leave}>
+        {({ navigation }) => (
+          <Refocus shell={shell}>
+            <LeaveModule deps={deps} shell={shell} onBack={() => navigation.popTo(ROUTES.Home)} />
+          </Refocus>
+        )}
+      </Stack.Screen>
       <Stack.Screen name={ROUTES.Profile}>
         {({ navigation }) => (
           <Refocus shell={shell}>
@@ -435,9 +443,10 @@ function homeGroup(route: Extract<AppRoute, { name: 'Home' }>, ctx: GroupContext
 }
 
 /** The route each known module key opens (R6.4). */
-const MODULE_ROUTE: Record<ModuleKey, 'Attendance' | 'History' | 'Profile'> = {
+const MODULE_ROUTE: Record<ModuleKey, 'Attendance' | 'History' | 'Leave' | 'Profile'> = {
   ATTENDANCE: ROUTES.Attendance,
   HISTORY: ROUTES.History,
+  LEAVE: ROUTES.Leave,
   PROFILE: ROUTES.Profile,
 };
 

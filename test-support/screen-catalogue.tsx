@@ -43,6 +43,7 @@ import { JoinShopScreen } from '../src/join/JoinShopScreen';
 import { WaitingScreen } from '../src/join/WaitingScreen';
 import { AttendanceModule } from '../src/modules/AttendanceModule';
 import { HistoryModule } from '../src/modules/HistoryModule';
+import { LeaveModule } from '../src/modules/LeaveModule';
 import { CompleteProfileScreen } from '../src/profile/CompleteProfileScreen';
 import { EditDetailsScreen } from '../src/profile/EditDetailsScreen';
 import { ProfileScreen } from '../src/profile/ProfileScreen';
@@ -456,6 +457,74 @@ const history: ScreenCase = {
   primaryButtons: 0,
 };
 
+function leaveDeps(): AppDeps {
+  const balances = {
+    employeeId: 'e1',
+    code: 'EMP-015',
+    name: 'Priya Sharma',
+    leaveYear: '2025',
+    balances: [
+      {
+        leaveTypeId: 'casual',
+        leaveTypeName: 'Casual',
+        paid: true,
+        quota: 12,
+        used: 2,
+        available: 10,
+      },
+      { leaveTypeId: 'unpaid', leaveTypeName: 'Unpaid leave', paid: false, used: 0 },
+    ],
+  };
+  const pending = {
+    id: 'l1',
+    employeeId: 'e1',
+    leaveTypeId: 'casual',
+    leaveTypeName: 'Casual',
+    fromDate: '2025-05-20',
+    toDate: '2025-05-21',
+    halfDay: false,
+    days: 2,
+    status: 'PENDING' as const,
+  };
+  return {
+    account: {
+      myLeave: vi.fn(async () => ({ balances, requests: [pending] })),
+      previewLeave: vi.fn(async () => ({
+        days: 1,
+        paid: true,
+        available: 10,
+        exceedsBalance: false,
+        leaveYear: '2025',
+      })),
+      requestLeave: vi.fn(),
+      cancelLeave: vi.fn(),
+    },
+  } as unknown as AppDeps;
+}
+
+const leave: ScreenCase = {
+  name: 'Leave',
+  element: () => (
+    <LeaveModule deps={leaveDeps()} shell={shellActions()} onBack={vi.fn()} now={() => NOW} />
+  ),
+  ready: () => screen.findByTestId('leave-request-l1'),
+  primaryButtons: 1,
+};
+
+/** The ask form: opened from the list, with a leave type chosen so the preview shows. */
+const askLeave: ScreenCase = {
+  name: 'Leave · ask',
+  element: () => (
+    <LeaveModule deps={leaveDeps()} shell={shellActions()} onBack={vi.fn()} now={() => NOW} />
+  ),
+  ready: async () => {
+    (await screen.findByTestId('leave-ask')).click();
+    (await screen.findByTestId('ask-leave-type-casual')).click();
+    await screen.findByTestId('ask-leave-preview');
+  },
+  primaryButtons: 1,
+};
+
 function profile(server: Partial<WorkerProfileResponse>, label: string): ScreenCase {
   return {
     name: `Profile · ${label}`,
@@ -544,6 +613,8 @@ export const SCREEN_CASES: readonly ScreenCase[] = [
   attendance(null),
   attendance(PAIRING),
   history,
+  leave,
+  askLeave,
   profile({}, 'paired'),
   profile({ profileRequested: true }, 'details requested'),
   editDetails,
