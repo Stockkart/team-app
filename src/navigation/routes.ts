@@ -15,7 +15,7 @@
  * | `Waiting`    | `Waiting`                                                                     |
  * | `Blocked`    | `Blocked`                                                                     |
  * | `Offline`    | `Offline`                                                                     |
- * | `Home`       | `Home`, `Attendance`, `History`, `Profile`, `EditDetails`, `CompleteProfile`, `Pair`, `Consent` |
+ * | `Home`       | `Home`, `Attendance`, `History`, `Leave`, `Profile`, `EditDetails`, `CompleteProfile`, `Pair`, `Consent` |
  *
  * `PhoneAndPhoto` is the one route two groups mount: in `SignedOut` as the Google sign-up's phone
  * step (from Create account, or from Sign in when the server answers `OAUTH_ACCOUNT_NOT_FOUND`,
@@ -43,6 +43,7 @@ export const ROUTES = {
   Home: 'Home',
   Attendance: 'Attendance',
   History: 'History',
+  Leave: 'Leave',
   Profile: 'Profile',
   EditDetails: 'EditDetails',
   CompleteProfile: 'CompleteProfile',
@@ -108,6 +109,7 @@ export type RootStackParamList = {
   Home: undefined;
   Attendance: undefined;
   History: undefined;
+  Leave: undefined;
   Profile: undefined;
   EditDetails: undefined;
   CompleteProfile: undefined;

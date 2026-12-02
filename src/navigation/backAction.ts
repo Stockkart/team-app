@@ -5,7 +5,7 @@
  * - **Home** and every route before it (`SignIn`, `CreateAccount`, `Join`, `Waiting`, `Blocked`,
  *   `Offline`, and `PhoneAndPhoto` when the `NeedsPhone` group has it) → leave the app (`exit`):
  *   there is nothing to go back to inside it.
- * - A module root (`Attendance`, `History`, `Profile`) → `Home`.
+ * - A module root (`Attendance`, `History`, `Leave`, `Profile`) → `Home`.
  * - A sub-screen → its parent: `EditDetails`, `CompleteProfile` → `Profile`; `Pair` →
  *   `Attendance`; `Consent` → `Pair`; `PhoneAndPhoto` in the `SignedOut` group → `CreateAccount`
  *   (the Create account screen opened it, or Sign in did and Create account is the screen with the
@@ -43,6 +43,7 @@ export const EXIT_ROUTES: readonly RouteName[] = [
 export const MODULE_ROUTES: readonly RouteName[] = [
   ROUTES.Attendance,
   ROUTES.History,
+  ROUTES.Leave,
   ROUTES.Profile,
 ];
 

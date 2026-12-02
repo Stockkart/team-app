@@ -23,11 +23,12 @@ describe('tilesFor (R6.4, R6.6)', () => {
   });
 
   it('an unknown key becomes the update tile; nothing is added or dropped', () => {
-    const tiles = tilesFor(['ATTENDANCE', 'PAYSLIPS', 'LEAVE']);
+    const tiles = tilesFor(['ATTENDANCE', 'PAYSLIPS', 'LEAVE', 'ADVANCES']);
     expect(tiles).toEqual([
       { kind: 'module', key: 'ATTENDANCE', def: MODULES.ATTENDANCE },
       { kind: 'update', key: 'PAYSLIPS' },
-      { kind: 'update', key: 'LEAVE' },
+      { kind: 'module', key: 'LEAVE', def: MODULES.LEAVE },
+      { kind: 'update', key: 'ADVANCES' },
     ]);
   });
 

@@ -56,10 +56,10 @@ export const WORKER_NOTIFICATION_TYPES: readonly HrNotificationType[] = [
  * The module keys this app version knows (`WorkerModules.forShop`, design DD10). The server's list
  * is `string[]`: a key not in this union is shown as the "Update the app to use this" tile (R6.6).
  */
-export type ModuleKey = 'ATTENDANCE' | 'HISTORY' | 'PROFILE';
+export type ModuleKey = 'ATTENDANCE' | 'HISTORY' | 'LEAVE' | 'PROFILE';
 
 /** Every {@link ModuleKey}, in the order the server sends them today. */
-export const MODULE_KEYS: readonly ModuleKey[] = ['ATTENDANCE', 'HISTORY', 'PROFILE'];
+export const MODULE_KEYS: readonly ModuleKey[] = ['ATTENDANCE', 'HISTORY', 'LEAVE', 'PROFILE'];
 
 /** True when `key` is a {@link ModuleKey} this app version knows. */
 export function isModuleKey(key: string): key is ModuleKey {

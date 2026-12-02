@@ -47,9 +47,13 @@ import type {
   CompletePairingRequest,
   CreateJoinRequestRequest,
   JoinRequestSelfResponse,
+  LeavePreviewResponse,
+  LeaveRequestResponse,
   MarkNotificationReadResponse,
+  MyLeaveResponse,
   PairingBootstrap,
   PunchResponse,
+  RequestLeaveRequest,
   ShopLookupResponse,
   UpdateWorkerProfileRequest,
   WorkerAccountRole,
@@ -208,6 +212,9 @@ export const ACCOUNT_ROUTES = {
   punches: '/hr/worker/punches',
   profile: '/hr/worker/profile',
   leave: '/hr/worker/leave',
+  leaveRequests: '/hr/worker/leave-requests',
+  leavePreview: '/hr/worker/leave-requests/preview',
+  cancelLeave: (id: string) => `/hr/worker/leave-requests/${encodeURIComponent(id)}/cancel`,
   notifications: '/hr/worker/notifications',
   markRead: (id: string) => `/hr/worker/notifications/${encodeURIComponent(id)}/read`,
   photo: '/users/me/photo',
@@ -404,6 +411,52 @@ export class AccountClient {
   /** Leave this shop (R5.3): the caller's own employee is exited today. Needs the server. */
   leaveShop(): Promise<WorkerStateResponse> {
     return this.session<WorkerStateResponse>('POST', ACCOUNT_ROUTES.leave);
+  }
+
+  // ---- leave requests (team-app-requests-notices R1; not `leave`, which leaves the shop) ----
+
+  /** Own balances for a leave year (default: the current one) and own requests, newest first. */
+  myLeave(year?: string): Promise<MyLeaveResponse> {
+    const query = year ? `year=${encodeURIComponent(year)}` : '';
+    return this.session<MyLeaveResponse>('GET', ACCOUNT_ROUTES.leaveRequests, { query });
+  }
+
+  /** Working days and balance left for a leave about to be asked for; nothing is saved. */
+  async previewLeave(request: RequestLeaveRequest): Promise<LeavePreviewResponse> {
+    requireDate(request.fromDate, 'from');
+    requireDate(request.toDate, 'to');
+    const parts = [
+      `leaveTypeId=${encodeURIComponent(request.leaveTypeId)}`,
+      `from=${encodeURIComponent(request.fromDate)}`,
+      `to=${encodeURIComponent(request.toDate)}`,
+    ];
+    if (request.halfDay) {
+      parts.push('halfDay=true');
+    }
+    return this.session<LeavePreviewResponse>('GET', ACCOUNT_ROUTES.leavePreview, {
+      query: parts.join('&'),
+    });
+  }
+
+  /** Ask for leave: PENDING until a manager decides. Sent once; after a failure read `myLeave`. */
+  async requestLeave(request: RequestLeaveRequest): Promise<LeaveRequestResponse> {
+    requireDate(request.fromDate, 'from');
+    requireDate(request.toDate, 'to');
+    const body: RequestLeaveRequest = {
+      leaveTypeId: request.leaveTypeId,
+      fromDate: request.fromDate,
+      toDate: request.toDate,
+      halfDay: request.halfDay ? true : null,
+      reason: request.reason?.trim() ? request.reason.trim() : null,
+    };
+    return this.session<LeaveRequestResponse>('POST', ACCOUNT_ROUTES.leaveRequests, { body });
+  }
+
+  /** Cancel an own pending or approved request. */
+  cancelLeave(id: string): Promise<LeaveRequestResponse> {
+    return this.session<LeaveRequestResponse>('POST', ACCOUNT_ROUTES.cancelLeave(id), {
+      body: {},
+    });
   }
 
   // ---- notifications (R10.1) ----

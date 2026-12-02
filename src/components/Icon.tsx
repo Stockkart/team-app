@@ -33,7 +33,8 @@ export type IconName =
   | 'document'
   | 'lock'
   | 'arrowIn'
-  | 'arrowOut';
+  | 'arrowOut'
+  | 'calendar';
 
 export const ICON_NAMES: readonly IconName[] = [
   'fingerprint',
@@ -53,6 +54,7 @@ export const ICON_NAMES: readonly IconName[] = [
   'lock',
   'arrowIn',
   'arrowOut',
+  'calendar',
 ];
 
 export interface IconProps {
@@ -312,6 +314,17 @@ export function Icon({ name, size, color = 'brand', testID }: IconProps) {
           <View style={hbar(size * 0.4, size * 0.3, size * 0.38)} />
           <View style={hbar(size * 0.4, size * 0.3, size * 0.56)} />
           <View style={hbar(size * 0.26, size * 0.3, size * 0.74)} />
+        </>
+      );
+      break;
+    case 'calendar':
+      glyph = (
+        <>
+          <View style={frame(size * 0.8, size * 0.72, size * 0.1, size * 0.2, size * 0.1)} />
+          <View style={hbar(size * 0.8, size * 0.1, size * 0.42)} />
+          {/* the two rings on top */}
+          <View style={{ ...bar(size * 0.2, size * 0.08), left: size * 0.3 - stroke / 2 }} />
+          <View style={{ ...bar(size * 0.2, size * 0.08), left: size * 0.7 - stroke / 2 }} />
         </>
       );
       break;
