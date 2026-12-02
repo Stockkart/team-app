@@ -79,6 +79,7 @@ const EXPECTED_BACK: Record<RouteName, BackAction | ((group: RouteGroup) => Back
   Attendance: ROUTES.Home,
   History: ROUTES.Home,
   Leave: ROUTES.Home,
+  MarkRequest: ROUTES.Attendance,
   Profile: ROUTES.Home,
   // Sub-screens go to their parent.
   EditDetails: ROUTES.Profile,
@@ -109,6 +110,7 @@ const GROUPS_OF: Record<RouteName, readonly RouteGroup[]> = {
   Attendance: ['Home'],
   History: ['Home'],
   Leave: ['Home'],
+  MarkRequest: ['Home'],
   Profile: ['Home'],
   EditDetails: ['Home'],
   CompleteProfile: ['Home'],

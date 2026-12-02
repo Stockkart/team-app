@@ -9,6 +9,10 @@
  * itself, so the body below it keeps only its 16 dp padding. Scrolling content fills at least the
  * viewport (`flexGrow`), so a screen may centre a child with `flex: 1` (Waiting's card) and still
  * scroll when the text grows past the window (R12.2).
+ *
+ * `onBack` gives the screen the top bar (team-app-ux U1): a back arrow and the title, fixed above
+ * the body (outside the scroll view) and carrying the top inset, so the title is not repeated in
+ * the body. Every screen below Home sets it; Home and the sign-in / join steps do not.
  */
 import type { ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
@@ -17,6 +21,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
 import { AppText } from './AppText';
 import { SCREEN_PADDING } from './layout';
+import { TopBar } from './TopBar';
 
 export interface ScreenProps {
   title?: string;
@@ -26,23 +31,45 @@ export interface ScreenProps {
   header?: ReactNode;
   /** The primary button slot, pinned to the bottom above the safe area. */
   footer?: ReactNode;
+  /** Draws the top bar with a back arrow and the title (team-app-ux U1). */
+  onBack?: () => void;
+  /** The back arrow's test id. */
+  backTestID?: string;
   testID?: string;
   children?: ReactNode;
 }
 
-export function Screen({ title, scroll = false, header, footer, testID, children }: ScreenProps) {
+export function Screen({
+  title,
+  scroll = false,
+  header,
+  footer,
+  onBack,
+  backTestID,
+  testID,
+  children,
+}: ScreenProps) {
   const { tokens } = useTheme();
   const insets = useSafeAreaInsets();
+  const bar = onBack ? (
+    <TopBar
+      title={title}
+      onBack={onBack}
+      backTestID={backTestID}
+      testID={testID ? `${testID}-top-bar` : undefined}
+    />
+  ) : null;
   const padding = {
-    paddingTop: header ? SCREEN_PADDING : insets.top + SCREEN_PADDING,
+    paddingTop: header || bar ? SCREEN_PADDING : insets.top + SCREEN_PADDING,
     paddingLeft: insets.left + SCREEN_PADDING,
     paddingRight: insets.right + SCREEN_PADDING,
   };
-  const heading = title ? (
-    <AppText variant="title" accessibilityRole="header" style={{ marginBottom: tokens.space.md }}>
-      {title}
-    </AppText>
-  ) : null;
+  const heading =
+    title && !bar ? (
+      <AppText variant="title" accessibilityRole="header" style={{ marginBottom: tokens.space.md }}>
+        {title}
+      </AppText>
+    ) : null;
 
   const body = header ? (
     <>
@@ -61,6 +88,7 @@ export function Screen({ title, scroll = false, header, footer, testID, children
 
   return (
     <View style={[styles.root, { backgroundColor: tokens.color.bgCanvas }]} testID={testID}>
+      {bar}
       {scroll ? (
         <ScrollView
           style={styles.body}

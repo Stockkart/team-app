@@ -42,7 +42,10 @@ export type HrNotificationType =
   | 'JOIN_REQUEST_RECEIVED'
   | 'JOIN_REQUEST_APPROVED'
   | 'JOIN_REQUEST_REJECTED'
-  | 'PROFILE_REQUESTED';
+  | 'PROFILE_REQUESTED'
+  | 'ATTENDANCE_REQUESTED'
+  | 'ATTENDANCE_REQUEST_APPROVED'
+  | 'ATTENDANCE_REQUEST_REJECTED';
 
 /** The four notification types this feature adds, for exhaustive rendering tests. */
 export const WORKER_NOTIFICATION_TYPES: readonly HrNotificationType[] = [
@@ -89,6 +92,8 @@ export interface HrNotificationResponse {
   /** ISO instant. */
   createdAt: string;
   read: boolean;
+  /** The attendance request this is about; null for other types. */
+  attendanceRequestId?: string | null;
 }
 
 /**

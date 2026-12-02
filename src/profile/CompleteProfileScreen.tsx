@@ -5,12 +5,12 @@
  * in Profile, R8.7) and the rules that will protect those details (masked, encrypted, never in
  * notifications or exports, deleted on request or 90 days after exit, R8.8). Each section is one
  * 20 dp `ListCard` whose items are `ListRow`s with a `brandSoft` icon circle (R12.15). No input
- * field exists on this screen and nothing is collected, transmitted or stored (R8.9). **Back** is
- * its one button.
+ * field exists on this screen and nothing is collected, transmitted or stored (R8.9). The top bar's
+ * back arrow is its one button (team-app-ux U1).
  */
 import { View } from 'react-native';
 
-import { AppText, ListCard, ListRow, PrimaryButton, Screen, type IconName } from '../components';
+import { AppText, ListCard, ListRow, Screen, type IconName } from '../components';
 import { t, type StringId } from '../i18n';
 import { useTheme } from '../theme';
 
@@ -54,13 +54,8 @@ export function CompleteProfileScreen({ onBack }: CompleteProfileScreenProps) {
     <Screen
       title={t('completeProfile.title')}
       scroll
-      footer={
-        <PrimaryButton
-          label={t('completeProfile.back')}
-          onPress={onBack}
-          testID="complete-profile-back"
-        />
-      }
+      onBack={onBack}
+      backTestID="complete-profile-back"
       testID="screen-complete-profile"
     >
       <AppText

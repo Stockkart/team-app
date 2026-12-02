@@ -37,13 +37,14 @@ describe('CompleteProfileScreen (R8.6, R8.9)', () => {
     expect(STRINGS_EN['completeProfile.ruleDeleted']).toMatch(/90 days/);
   });
 
-  it('has no input field and exactly one button, Back', () => {
+  it("has no input field and exactly one button, the top bar's Back", () => {
     const onBack = vi.fn();
     renderThemed(<CompleteProfileScreen onBack={onBack} />);
     expect(document.querySelectorAll('input, textarea').length).toBe(0);
     const buttons = screen.getAllByRole('button');
-    expect(buttons.map((b) => b.textContent)).toEqual([STRINGS_EN['completeProfile.back']]);
-    expect(screen.getByTestId('screen-complete-profile-footer').contains(buttons[0])).toBe(true);
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0].getAttribute('aria-label')).toBe(STRINGS_EN['common.back']);
+    expect(screen.getByTestId('screen-complete-profile-top-bar').contains(buttons[0])).toBe(true);
     fireEvent.click(screen.getByTestId('complete-profile-back'));
     expect(onBack).toHaveBeenCalledTimes(1);
   });

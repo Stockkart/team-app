@@ -33,6 +33,8 @@ export interface HistoryModuleProps extends ShellScreenProps {
   onBack: () => void;
   /** Phone clock in epoch milliseconds; `Date.now` on the phone. */
   now?: () => number;
+  /** "Couldn't check in? Ask your manager": the attendance request screen (phase 2). */
+  onAskMark?: () => void;
 }
 
 /**
@@ -56,7 +58,7 @@ export function historyClientFor(
   };
 }
 
-export function HistoryModule({ deps, shell, onBack, now }: HistoryModuleProps) {
+export function HistoryModule({ deps, shell, onBack, now, onAskMark }: HistoryModuleProps) {
   const screenDeps = useMemo<HistoryScreenDeps>(
     () => ({
       client: historyClientFor(deps.account, shell),
@@ -71,8 +73,20 @@ export function HistoryModule({ deps, shell, onBack, now }: HistoryModuleProps) 
   }, [shell]);
 
   return (
-    <Screen title={t('history.title')} testID="screen-history">
-      <TextButton label={t('common.back')} onPress={onBack} testID="history-back" />
+    <Screen
+      title={t('history.title')}
+      onBack={onBack}
+      backTestID="history-back"
+      testID="screen-history"
+    >
+      {onAskMark ? (
+        <TextButton
+          link
+          label={t('markRequest.open')}
+          onPress={onAskMark}
+          testID="history-ask-mark"
+        />
+      ) : null}
       <View style={{ flex: 1 }}>
         <HistoryScreen deps={screenDeps} onUnpaired={onUnpaired} />
       </View>

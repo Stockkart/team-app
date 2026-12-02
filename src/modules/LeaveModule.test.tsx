@@ -3,7 +3,7 @@
  * `GET /hr/worker/leave-requests`, cancelling an own request after the confirm sheet, and the ask
  * form with its preview and the server's refusals word for word.
  *
- * **Validates: Requirements R1.2, R1.3, R1.4, R1.6**
+ * **Validates: Requirements R1.2, R1.3, R1.4, R1.6; team-app-ux U1, U2, U3**
  */
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -19,7 +19,7 @@ import { NotReachable, ServerRefusal } from '../api/transport';
 import type { AppDeps } from '../app/deps';
 import type { ShellActions } from '../app/useAppState';
 import { t } from '../i18n';
-import { balanceLine, daysText, LeaveModule, rangeText } from './LeaveModule';
+import { balanceLine, daysText, LeaveModule, rangeText, workingDaysText } from './LeaveModule';
 
 vi.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
@@ -119,6 +119,11 @@ function harness(
 describe('helpers', () => {
   it('words days, balances and ranges plainly', () => {
     expect([daysText(0.5), daysText(1), daysText(2.5)]).toEqual(['Half day', '1 day', '2.5 days']);
+    expect([workingDaysText(1), workingDaysText(0.5), workingDaysText(3)]).toEqual([
+      '1 working day',
+      '0.5 working days',
+      '3 working days',
+    ]);
     expect(
       balanceLine({ leaveTypeId: 'c', leaveTypeName: 'C', paid: true, used: 0, available: 3 }),
     ).toBe('Paid · 3 days left');
@@ -134,6 +139,33 @@ describe('helpers', () => {
 });
 
 describe('LeaveModule list', () => {
+  it('pulses placeholder rows until the list arrives, with the back arrow in the top bar', async () => {
+    let answer: (value: MyLeaveResponse) => void = () => undefined;
+    const h = harness();
+    cleanup();
+    h.account.myLeave.mockImplementation(
+      () => new Promise<MyLeaveResponse>((resolve) => (answer = resolve)),
+    );
+    const onBack = vi.fn();
+    renderThemed(
+      <LeaveModule
+        deps={{ account: h.account } as unknown as AppDeps}
+        shell={h.shell}
+        onBack={onBack}
+        now={() => NOW}
+      />,
+    );
+    expect(screen.getByTestId('leave-balances-loading')).toBeTruthy();
+    expect(screen.getByTestId('leave-requests-loading')).toBeTruthy();
+    expect(screen.queryByTestId('leave-empty')).toBeNull();
+    fireEvent.click(within(screen.getByTestId('screen-leave-top-bar')).getByTestId('leave-back'));
+    expect(onBack).toHaveBeenCalledTimes(1);
+    answer(LEAVE);
+    expect(await screen.findByTestId('leave-balances')).toBeTruthy();
+    expect(screen.queryByTestId('leave-balances-loading')).toBeNull();
+    expect(screen.queryByTestId('leave-requests-loading')).toBeNull();
+  });
+
   it('shows the balances and each request with its status and the manager note', async () => {
     harness();
     expect(await screen.findByText('Paid · 1 day left')).toBeTruthy();
@@ -183,8 +215,23 @@ describe('LeaveModule ask form', () => {
         halfDay: false,
       }),
     );
-    // A later To date: the preview follows, and Half day is no longer offered.
-    fireEvent.click(screen.getByTestId('ask-leave-to-later'));
+    // Two days on the calendar: nothing changes until Done, then the preview follows and Half
+    // day is no longer offered.
+    fireEvent.click(screen.getByTestId('ask-leave-dates'));
+    expect(screen.getByTestId('ask-leave-calendar-hint').textContent).toBe(t('calendar.tapFirst'));
+    fireEvent.click(screen.getByTestId('ask-leave-calendar-day-2026-12-08'));
+    expect(screen.getByTestId('ask-leave-calendar-hint').textContent).toBe(t('calendar.tapLast'));
+    fireEvent.click(screen.getByTestId('ask-leave-calendar-day-2026-12-09'));
+    expect(screen.getByTestId('ask-leave-calendar-summary').textContent).toContain(
+      t('calendar.days', { count: '2' }),
+    );
+    expect(h.account.previewLeave).not.toHaveBeenLastCalledWith(
+      expect.objectContaining({ toDate: '2026-12-09' }),
+    );
+    fireEvent.click(screen.getByTestId('ask-leave-calendar-done'));
+    expect(screen.getByTestId('ask-leave-dates-value').textContent).toBe(
+      'Tue, 8 Dec 2026 – Wed, 9 Dec 2026',
+    );
     await waitFor(() =>
       expect(h.account.previewLeave).toHaveBeenLastCalledWith(
         expect.objectContaining({ toDate: '2026-12-09' }),
