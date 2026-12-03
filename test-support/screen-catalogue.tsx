@@ -45,6 +45,7 @@ import { AttendanceModule } from '../src/modules/AttendanceModule';
 import { HistoryModule } from '../src/modules/HistoryModule';
 import { LeaveModule } from '../src/modules/LeaveModule';
 import { MarkRequestModule } from '../src/modules/MarkRequestModule';
+import { NoticesModule } from '../src/modules/NoticesModule';
 import { CompleteProfileScreen } from '../src/profile/CompleteProfileScreen';
 import { EditDetailsScreen } from '../src/profile/EditDetailsScreen';
 import { ProfileScreen } from '../src/profile/ProfileScreen';
@@ -567,6 +568,51 @@ const askMark: ScreenCase = {
   primaryButtons: 1,
 };
 
+function noticeDeps(): AppDeps {
+  return {
+    account: {
+      notices: vi.fn(async () => [
+        {
+          id: 'n1',
+          title: 'Shop closed on Sunday',
+          body: 'We are closed this Sunday for the festival. See you on Monday at 9.',
+          important: true,
+          sentByName: 'Ravi Sharma',
+          createdAt: '2025-05-12T05:30:00Z',
+          read: false,
+        },
+        {
+          id: 'n2',
+          title: 'New price labels',
+          body: 'Use the new labels from the drawer for every shelf.',
+          important: false,
+          sentByName: 'Ravi Sharma',
+          createdAt: '2025-05-10T10:00:00Z',
+          read: true,
+        },
+      ]),
+      readNotice: vi.fn(async () => ({ read: true })),
+    },
+  } as unknown as AppDeps;
+}
+
+const notices: ScreenCase = {
+  name: 'Notices',
+  element: () => <NoticesModule deps={noticeDeps()} shell={shellActions()} onBack={vi.fn()} />,
+  ready: () => screen.findByTestId('notice-n1'),
+  primaryButtons: 0,
+};
+
+const notice: ScreenCase = {
+  name: 'Notices · open',
+  element: () => <NoticesModule deps={noticeDeps()} shell={shellActions()} onBack={vi.fn()} />,
+  ready: async () => {
+    (await screen.findByTestId('notice-n1')).click();
+    await screen.findByTestId('notice-body');
+  },
+  primaryButtons: 0,
+};
+
 function profile(server: Partial<WorkerProfileResponse>, label: string): ScreenCase {
   return {
     name: `Profile · ${label}`,
@@ -660,6 +706,8 @@ export const SCREEN_CASES: readonly ScreenCase[] = [
   askLeave,
   markRequests,
   askMark,
+  notices,
+  notice,
   profile({}, 'paired'),
   profile({ profileRequested: true }, 'details requested'),
   editDetails,

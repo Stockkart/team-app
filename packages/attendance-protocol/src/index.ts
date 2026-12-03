@@ -158,6 +158,17 @@ export {
   ATTENDANCE_REQUEST_REASONS,
 } from './attendance-request.types.js';
 
+export type {
+  CreateNoticeRequest,
+  NoticeAudience,
+  NoticeRecipientResponse,
+  NoticeResponse,
+  NoticeStatus,
+  NoticesPageResponse,
+  WorkerNoticeResponse,
+} from './notice.types.js';
+export { NOTICE_MAX_BODY, NOTICE_MAX_TITLE } from './notice.types.js';
+
 export {
   OAUTH_ACCOUNT_NOT_FOUND,
   OAUTH_ACCOUNT_NOT_FOUND_CODE,

@@ -243,6 +243,17 @@ describe('WorkerHomeScreen (R6.4–R6.7)', () => {
     expect(screen.queryByTestId('home-banners-n2')).toBeNull();
   });
 
+  it('a notice banner opens Notices (team-app-requests-notices R3.3)', async () => {
+    const rows = [notification('n1', 'Notice: Shop closed on Sunday', 'NOTICE')];
+    const h = harness({ unread: rows });
+    h.account.notifications.mockResolvedValue({ items: rows, unread: rows.length });
+    const { onOpenModule } = renderHome(h);
+    fireEvent.click(await screen.findByTestId('home-banners-n1'));
+    await waitFor(() => expect(onOpenModule).toHaveBeenCalledWith('NOTICES'));
+    expect(h.account.markRead).toHaveBeenCalledWith('n1');
+    expect(h.shell.refresh).not.toHaveBeenCalled();
+  });
+
   it('has no primary button: the Attendance tile is the primary action (R6.4, R12.5)', () => {
     renderHome(harness());
     expect(screen.queryByTestId('screen-home-footer')).toBeNull();

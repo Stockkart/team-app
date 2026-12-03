@@ -27,6 +27,7 @@ export { AttendanceModule, type AttendanceModuleProps } from '../modules/Attenda
 export { HistoryModule, type HistoryModuleProps } from '../modules/HistoryModule';
 export { LeaveModule, type LeaveModuleProps } from '../modules/LeaveModule';
 export { MarkRequestModule, type MarkRequestModuleProps } from '../modules/MarkRequestModule';
+export { NoticesModule, type NoticesModuleProps } from '../modules/NoticesModule';
 export { ProfileScreen, type ProfileScreenProps } from '../profile/ProfileScreen';
 export { EditDetailsScreen, type EditDetailsScreenProps } from '../profile/EditDetailsScreen';
 export {
