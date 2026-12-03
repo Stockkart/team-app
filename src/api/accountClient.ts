@@ -60,6 +60,7 @@ import type {
   UpdateWorkerProfileRequest,
   WorkerAccountRole,
   WorkerErrorCode,
+  WorkerNoticeResponse,
   WorkerNotificationsResponse,
   WorkerProfileResponse,
   WorkerStateResponse,
@@ -220,6 +221,8 @@ export const ACCOUNT_ROUTES = {
   attendanceRequests: '/hr/worker/attendance-requests',
   withdrawAttendance: (id: string) =>
     `/hr/worker/attendance-requests/${encodeURIComponent(id)}/withdraw`,
+  notices: '/hr/worker/notices',
+  readNotice: (id: string) => `/hr/worker/notices/${encodeURIComponent(id)}/read`,
   notifications: '/hr/worker/notifications',
   markRead: (id: string) => `/hr/worker/notifications/${encodeURIComponent(id)}/read`,
   photo: '/users/me/photo',
@@ -489,6 +492,20 @@ export class AccountClient {
   /** Withdraw an own waiting request. */
   withdrawAttendance(id: string): Promise<AttendanceRequestResponse> {
     return this.session<AttendanceRequestResponse>('POST', ACCOUNT_ROUTES.withdrawAttendance(id), {
+      body: {},
+    });
+  }
+
+  // ---- notices (team-app-requests-notices R3.3) ----
+
+  /** The newest 50 notices sent to the worker, newest first. */
+  notices(): Promise<WorkerNoticeResponse[]> {
+    return this.session<WorkerNoticeResponse[]>('GET', ACCOUNT_ROUTES.notices);
+  }
+
+  /** The worker opened a notice: read on the web too, and its Home banner goes. */
+  readNotice(id: string): Promise<MarkNotificationReadResponse> {
+    return this.session<MarkNotificationReadResponse>('POST', ACCOUNT_ROUTES.readNotice(id), {
       body: {},
     });
   }

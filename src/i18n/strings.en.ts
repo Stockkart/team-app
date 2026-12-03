@@ -152,6 +152,7 @@ export const STRINGS_EN = {
   'module.attendance': 'Attendance',
   'module.history': 'History',
   'module.leave': 'Leave',
+  'module.notices': 'Notices',
   'module.profile': 'Profile',
   'module.updateApp': 'Update the app to use this.',
 
@@ -201,6 +202,15 @@ export const STRINGS_EN = {
   'leave.halfDayShort': 'Half day',
 
   // --- Attendance requests (team-app-requests-notices R2) ---
+  // --- notices (team-app-requests-notices R3.3) ---
+  'notices.title': 'Notices',
+  'notices.one': 'Notice',
+  'notices.none': 'No notices from your shop yet',
+  'notices.new': 'New',
+  'notices.important': 'Important',
+  'notices.from': 'From {name} · {when}',
+  'notices.notReachable': "Couldn't reach Stockkart. Notices show again when you have network.",
+
   'markRequest.open': "Couldn't check in? Ask your manager",
   'markRequest.title': 'Ask to mark attendance',
   'markRequest.listTitle': 'Your requests',

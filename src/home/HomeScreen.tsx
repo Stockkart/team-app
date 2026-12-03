@@ -71,6 +71,8 @@ export const HOME_AVATAR_SIZE = 56;
 
 /** The notification type whose banner opens Profile (R8.7, R10.1). */
 const PROFILE_REQUESTED = 'PROFILE_REQUESTED';
+/** A notice's banner opens Notices (team-app-requests-notices R3.3). */
+const NOTICE = 'NOTICE';
 
 /**
  * The Attendance tile's line for the phone's `today`: the server's times when they are for this
@@ -105,6 +107,10 @@ export function WorkerHomeScreen({
       void banners.markRead(item.id).then(() => {
         if (item.type === PROFILE_REQUESTED) {
           onOpenModule('PROFILE');
+          return;
+        }
+        if (item.type === NOTICE) {
+          onOpenModule('NOTICES');
           return;
         }
         return shell.refresh();

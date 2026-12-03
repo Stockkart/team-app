@@ -38,7 +38,7 @@ describe('worker wire types', () => {
   });
 
   it('knows exactly the three modules of this version and the four new notification types', () => {
-    expect(MODULE_KEYS).toEqual(['ATTENDANCE', 'HISTORY', 'LEAVE', 'PROFILE']);
+    expect(MODULE_KEYS).toEqual(['ATTENDANCE', 'HISTORY', 'LEAVE', 'NOTICES', 'PROFILE']);
     expect(isModuleKey('ATTENDANCE')).toBe(true);
     expect(isModuleKey('PAYSLIPS')).toBe(false);
     expect(isModuleKey('')).toBe(false);
@@ -218,11 +218,12 @@ describe('ModuleKey: the runtime list is the type (R6.4, R6.6, DD10)', () => {
       ATTENDANCE: true,
       HISTORY: true,
       LEAVE: true,
+      NOTICES: true,
       PROFILE: true,
     };
     expect([...MODULE_KEYS]).toEqual(Object.keys(everyMember));
     expect(new Set(MODULE_KEYS).size).toBe(MODULE_KEYS.length);
-    expect(MODULE_KEYS).toEqual(['ATTENDANCE', 'HISTORY', 'LEAVE', 'PROFILE']);
+    expect(MODULE_KEYS).toEqual(['ATTENDANCE', 'HISTORY', 'LEAVE', 'NOTICES', 'PROFILE']);
   });
 
   it('isModuleKey accepts exactly MODULE_KEYS: not a lower-case key, a prototype name, or a key of a later version', () => {
