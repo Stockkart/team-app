@@ -303,7 +303,8 @@ export const AccessibilityInfo = {
 };
 
 // --- `Animated`, as far as the component kit uses it (task 12.2): a value, `timing` that jumps to
-// the target when started, and `Animated.View`. No frames are played in tests.
+// the target when started, `sequence`, `loop` (the skeleton pulse; never started here) and
+// `Animated.View`. No frames are played in tests.
 
 class AnimatedValue {
   private value: number;
@@ -337,6 +338,21 @@ export const Animated = {
       },
       stop(): void {
         // nothing to stop: the jump already happened
+      },
+    };
+  },
+  /** A loop never runs in tests (it would never end): starting it leaves the value alone. */
+  loop(_animation: unknown) {
+    return { start: (): void => undefined, stop: (): void => undefined };
+  },
+  sequence(animations: { start: (callback?: () => void) => void; stop: () => void }[]) {
+    return {
+      start(callback?: (result: { finished: boolean }) => void): void {
+        animations.forEach((a) => a.start());
+        callback?.({ finished: true });
+      },
+      stop(): void {
+        animations.forEach((a) => a.stop());
       },
     };
   },

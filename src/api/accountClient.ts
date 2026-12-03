@@ -42,9 +42,11 @@ import type {
   AbandonPairingRequest,
   AbandonPairingResponse,
   AppErrorCode,
+  AttendanceRequestResponse,
   ClaimPairingRequest,
   ClaimPairingResponse,
   CompletePairingRequest,
+  CreateAttendanceRequestRequest,
   CreateJoinRequestRequest,
   JoinRequestSelfResponse,
   LeavePreviewResponse,
@@ -215,6 +217,9 @@ export const ACCOUNT_ROUTES = {
   leaveRequests: '/hr/worker/leave-requests',
   leavePreview: '/hr/worker/leave-requests/preview',
   cancelLeave: (id: string) => `/hr/worker/leave-requests/${encodeURIComponent(id)}/cancel`,
+  attendanceRequests: '/hr/worker/attendance-requests',
+  withdrawAttendance: (id: string) =>
+    `/hr/worker/attendance-requests/${encodeURIComponent(id)}/withdraw`,
   notifications: '/hr/worker/notifications',
   markRead: (id: string) => `/hr/worker/notifications/${encodeURIComponent(id)}/read`,
   photo: '/users/me/photo',
@@ -455,6 +460,35 @@ export class AccountClient {
   /** Cancel an own pending or approved request. */
   cancelLeave(id: string): Promise<LeaveRequestResponse> {
     return this.session<LeaveRequestResponse>('POST', ACCOUNT_ROUTES.cancelLeave(id), {
+      body: {},
+    });
+  }
+
+  // ---- attendance requests (team-app-requests-notices R2) ----
+
+  /** Own requests of the last 31 days, newest first. */
+  attendanceRequests(): Promise<AttendanceRequestResponse[]> {
+    return this.session<AttendanceRequestResponse[]>('GET', ACCOUNT_ROUTES.attendanceRequests);
+  }
+
+  /** Ask a manager to mark today or one of the last 7 days. Sent once. */
+  async askAttendance(request: CreateAttendanceRequestRequest): Promise<AttendanceRequestResponse> {
+    requireDate(request.date, 'date');
+    const body: CreateAttendanceRequestRequest = {
+      date: request.date,
+      checkIn: request.checkIn || null,
+      checkOut: request.checkOut || null,
+      reason: request.reason,
+      note: request.note?.trim() ? request.note.trim() : null,
+    };
+    return this.session<AttendanceRequestResponse>('POST', ACCOUNT_ROUTES.attendanceRequests, {
+      body,
+    });
+  }
+
+  /** Withdraw an own waiting request. */
+  withdrawAttendance(id: string): Promise<AttendanceRequestResponse> {
+    return this.session<AttendanceRequestResponse>('POST', ACCOUNT_ROUTES.withdrawAttendance(id), {
       body: {},
     });
   }

@@ -44,6 +44,7 @@ import { WaitingScreen } from '../src/join/WaitingScreen';
 import { AttendanceModule } from '../src/modules/AttendanceModule';
 import { HistoryModule } from '../src/modules/HistoryModule';
 import { LeaveModule } from '../src/modules/LeaveModule';
+import { MarkRequestModule } from '../src/modules/MarkRequestModule';
 import { CompleteProfileScreen } from '../src/profile/CompleteProfileScreen';
 import { EditDetailsScreen } from '../src/profile/EditDetailsScreen';
 import { ProfileScreen } from '../src/profile/ProfileScreen';
@@ -525,6 +526,47 @@ const askLeave: ScreenCase = {
   primaryButtons: 1,
 };
 
+function markDeps(): AppDeps {
+  return {
+    account: {
+      attendanceRequests: vi.fn(async () => [
+        {
+          id: 'm1',
+          employeeId: 'e1',
+          date: '2025-05-11',
+          checkIn: '09:10',
+          checkOut: '18:30',
+          reason: 'NO_INTERNET' as const,
+          status: 'PENDING' as const,
+        },
+      ]),
+      askAttendance: vi.fn(),
+      withdrawAttendance: vi.fn(),
+    },
+  } as unknown as AppDeps;
+}
+
+const markRequests: ScreenCase = {
+  name: 'Mark request',
+  element: () => (
+    <MarkRequestModule deps={markDeps()} shell={shellActions()} onBack={vi.fn()} now={() => NOW} />
+  ),
+  ready: () => screen.findByTestId('mark-request-m1'),
+  primaryButtons: 1,
+};
+
+const askMark: ScreenCase = {
+  name: 'Mark request · ask',
+  element: () => (
+    <MarkRequestModule deps={markDeps()} shell={shellActions()} onBack={vi.fn()} now={() => NOW} />
+  ),
+  ready: async () => {
+    (await screen.findByTestId('mark-new')).click();
+    await screen.findByTestId('ask-mark-reasons');
+  },
+  primaryButtons: 1,
+};
+
 function profile(server: Partial<WorkerProfileResponse>, label: string): ScreenCase {
   return {
     name: `Profile · ${label}`,
@@ -593,7 +635,8 @@ const completeProfile: ScreenCase = {
   name: 'CompleteProfile',
   element: () => <CompleteProfileScreen onBack={vi.fn()} />,
   ready: () => screen.findByTestId('screen-complete-profile'),
-  primaryButtons: 1,
+  // An information page: the top bar's back arrow is its one control (team-app-ux U1).
+  primaryButtons: 0,
 };
 
 /** Every worker-app screen, each in the states the design's screen inventory names. */
@@ -615,6 +658,8 @@ export const SCREEN_CASES: readonly ScreenCase[] = [
   history,
   leave,
   askLeave,
+  markRequests,
+  askMark,
   profile({}, 'paired'),
   profile({ profileRequested: true }, 'details requested'),
   editDetails,

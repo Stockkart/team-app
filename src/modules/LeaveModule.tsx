@@ -5,14 +5,16 @@
  * (`/hr/worker/leave-requests/**`), which runs My HR's self-service rules on the server; the
  * server's refusals (overlap, a finalised month, not enough balance) are shown word for word.
  *
- * Two views in one route, like a sheet: the list, and the ask form (Back returns to the list). The
- * list re-reads after a request is sent or cancelled. Nothing is cached on the phone: leave needs
+ * Two views in one route, like a sheet: the list, and the ask form (the top bar's back arrow
+ * returns to the list). The list re-reads after a request is sent or cancelled; while it loads,
+ * placeholder rows pulse where the balances and requests will be (team-app-ux U2). The dates are
+ * picked on a month calendar (`CalendarSheet`, team-app-ux U3). Nothing is cached on the phone: leave needs
  * the server, so offline the list shows the not-reachable line.
  *
  * Errors: a 401 goes to the shell first (`shell.handleError`, R9.3).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import {
   isCancellable,
@@ -28,15 +30,18 @@ import { accountErrorText } from '../account/session';
 import type { ShellScreenProps } from '../app/screenProps';
 import {
   AppText,
+  CalendarSheet,
   Chip,
   EmptyState,
   FormField,
+  Icon,
+  INPUT_HEIGHT,
   ListCard,
   ListRow,
   PrimaryButton,
   Screen,
+  SkeletonList,
   StatusCard,
-  TextButton,
   type ChipTone,
 } from '../components';
 import { addDays, kolkataDate } from '../history/kolkataDates';
@@ -59,6 +64,11 @@ export function daysText(days: number): string {
     return t('leave.day');
   }
   return t('leave.days', { count: String(days) });
+}
+
+/** "1 working day", "2.5 working days". */
+export function workingDaysText(days: number): string {
+  return days === 1 ? t('leave.workingDay') : t('leave.workingDays', { days: String(days) });
 }
 
 /** The line under a balance row: what is left of a paid type, or that it has no limit. */
@@ -218,10 +228,11 @@ function LeaveListView({
     <Screen
       title={t('leave.title')}
       scroll
+      onBack={onBack}
+      backTestID="leave-back"
       footer={<PrimaryButton label={t('leave.ask')} onPress={onAsk} testID="leave-ask" />}
       testID="screen-leave"
     >
-      <TextButton label={t('common.back')} onPress={onBack} testID="leave-back" />
       {notice ? (
         <AppText
           variant="secondary"
@@ -241,6 +252,11 @@ function LeaveListView({
       <AppText variant="heading" accessibilityRole="header" style={gap}>
         {t('leave.balancesTitle')}
       </AppText>
+      {!data && loading ? (
+        <View style={gap}>
+          <SkeletonList rows={2} testID="leave-balances-loading" />
+        </View>
+      ) : null}
       {data && balances.length === 0 ? (
         <AppText variant="secondary" style={gap}>
           {t('leave.notEmployed')}
@@ -265,6 +281,7 @@ function LeaveListView({
       <AppText variant="heading" accessibilityRole="header" style={gap}>
         {t('leave.requestsTitle')}
       </AppText>
+      {!data && loading ? <SkeletonList rows={3} testID="leave-requests-loading" /> : null}
       {data && requests.length === 0 && !loading ? (
         <EmptyState sentence={t('leave.noRequests')} testID="leave-empty" />
       ) : null}
@@ -309,13 +326,14 @@ interface AskLeaveViewProps extends ShellScreenProps {
   onSent: () => void;
 }
 
-/** Days stepped by the date buttons; the server refuses longer leave anyway. */
-const MAX_STEP_DAYS = 366;
+/** How far the calendar reaches either side of today; the server refuses longer leave anyway. */
+const MAX_REACH_DAYS = 366;
 
 function AskLeaveView({ deps, shell, now, onBack, onSent }: AskLeaveViewProps) {
   const { tokens } = useTheme();
   const today = useMemo(() => kolkataDate(now()), [now]);
-  const [types, setTypes] = useState<LeaveBalance[]>([]);
+  const [types, setTypes] = useState<LeaveBalance[] | null>(null);
+  const [picking, setPicking] = useState(false);
   const [typeId, setTypeId] = useState<string | null>(null);
   const [from, setFrom] = useState(today);
   const [to, setTo] = useState(today);
@@ -343,6 +361,7 @@ function AskLeaveView({ deps, shell, now, onBack, onSent }: AskLeaveViewProps) {
       })
       .catch((e: unknown) => {
         if (!shell.handleError(e) && live.current) {
+          setTypes([]);
           setMessage(accountErrorText(e, t('common.notReachable')));
         }
       });
@@ -375,7 +394,7 @@ function AskLeaveView({ deps, shell, now, onBack, onSent }: AskLeaveViewProps) {
       });
   }, [deps.account, shell, typeId, from, to, half]);
 
-  const chosen = types.find((x) => x.leaveTypeId === typeId);
+  const chosen = types?.find((x) => x.leaveTypeId === typeId);
   const over = Boolean(preview?.paid && preview.exceedsBalance);
 
   const send = useCallback(async () => {
@@ -412,19 +431,6 @@ function AskLeaveView({ deps, shell, now, onBack, onSent }: AskLeaveViewProps) {
   }, [busy, deps.account, from, half, onSent, over, reason, shell, to, typeId]);
 
   const gap = { marginBottom: tokens.space.md };
-  const moveFrom = (days: number) => {
-    const next = addDays(from, days);
-    setFrom(next);
-    if (next > to) {
-      setTo(next);
-    }
-  };
-  const moveTo = (days: number) => {
-    const next = addDays(to, days);
-    if (next >= from) {
-      setTo(next);
-    }
-  };
 
   let previewText: string | null = null;
   if (preview) {
@@ -437,11 +443,11 @@ function AskLeaveView({ deps, shell, now, onBack, onSent }: AskLeaveViewProps) {
       });
     } else if (preview.paid && preview.available != null) {
       previewText = t('leave.previewLeft', {
-        days: String(preview.days),
+        days: workingDaysText(preview.days),
         left: daysText(Math.max(0, preview.available - preview.days)),
       });
     } else {
-      previewText = t('leave.previewDays', { days: String(preview.days) });
+      previewText = workingDaysText(preview.days);
     }
   }
 
@@ -449,6 +455,8 @@ function AskLeaveView({ deps, shell, now, onBack, onSent }: AskLeaveViewProps) {
     <Screen
       title={t('leave.askTitle')}
       scroll
+      onBack={onBack}
+      backTestID="ask-leave-back"
       footer={
         <PrimaryButton
           label={t('leave.send')}
@@ -460,14 +468,13 @@ function AskLeaveView({ deps, shell, now, onBack, onSent }: AskLeaveViewProps) {
       }
       testID="screen-ask-leave"
     >
-      <TextButton label={t('common.back')} onPress={onBack} testID="ask-leave-back" />
-
       <AppText variant="heading" style={gap}>
         {t('leave.typeLabel')}
       </AppText>
       <View style={gap}>
+        {types === null ? <SkeletonList rows={2} testID="ask-leave-types-loading" /> : null}
         <ListCard testID="ask-leave-types">
-          {types.map((b, i) => (
+          {(types ?? []).map((b, i) => (
             <ListRow
               key={b.leaveTypeId}
               label={b.leaveTypeName}
@@ -479,30 +486,34 @@ function AskLeaveView({ deps, shell, now, onBack, onSent }: AskLeaveViewProps) {
               }
               onPress={() => setTypeId(b.leaveTypeId)}
               disabled={busy}
-              last={i === types.length - 1}
+              last={i === (types ?? []).length - 1}
               testID={`ask-leave-type-${b.leaveTypeId}`}
             />
           ))}
         </ListCard>
       </View>
 
-      <DateStepper
-        field={t('leave.from')}
-        value={from}
-        onMove={moveFrom}
-        canEarlier={from > addDays(today, -MAX_STEP_DAYS)}
-        canLater={from < addDays(today, MAX_STEP_DAYS)}
+      <DateField
+        value={rangeText(from, to)}
+        onPress={() => setPicking(true)}
         disabled={busy}
-        testID="ask-leave-from"
+        testID="ask-leave-dates"
       />
-      <DateStepper
-        field={t('leave.to')}
-        value={to}
-        onMove={moveTo}
-        canEarlier={to > from}
-        canLater={to < addDays(from, MAX_STEP_DAYS)}
-        disabled={busy}
-        testID="ask-leave-to"
+      <CalendarSheet
+        visible={picking}
+        title={t('leave.datesTitle')}
+        from={from}
+        to={to}
+        min={addDays(today, -MAX_REACH_DAYS)}
+        max={addDays(today, MAX_REACH_DAYS)}
+        today={today}
+        onDone={(f, tt) => {
+          setFrom(f);
+          setTo(tt);
+          setPicking(false);
+        }}
+        onCancel={() => setPicking(false)}
+        testID="ask-leave-calendar"
       />
 
       <View style={gap}>
@@ -556,60 +567,50 @@ function AskLeaveView({ deps, shell, now, onBack, onSent }: AskLeaveViewProps) {
   );
 }
 
-interface DateStepperProps {
-  /** "From" / "To". */
-  field: string;
-  /** yyyy-MM-dd. */
+interface DateFieldProps {
+  /** The range as the screen shows it. */
   value: string;
-  onMove: (days: number) => void;
-  canEarlier: boolean;
-  canLater: boolean;
+  onPress: () => void;
   disabled: boolean;
   testID: string;
 }
 
-/** A date with Earlier / Later buttons: no native date picker is installed (R12.5 touch sizes). */
-function DateStepper({
-  field,
-  value,
-  onMove,
-  canEarlier,
-  canLater,
-  disabled,
-  testID,
-}: DateStepperProps) {
+/**
+ * The "Dates" field: looks like a `FormField` (56 dp, `radius.field`, `borderStrong` outline, the
+ * label above the value) with a calendar icon; a tap opens the calendar sheet.
+ */
+function DateField({ value, onPress, disabled, testID }: DateFieldProps) {
   const { tokens } = useTheme();
   return (
-    <View style={{ marginBottom: tokens.space.md }} testID={testID}>
-      <AppText variant="secondary">{field}</AppText>
-      <AppText
-        variant="body"
-        style={{ textAlign: 'center' }}
-        accessibilityLiveRegion="polite"
-        testID={`${testID}-value`}
-      >
-        {displayDate(value)}
-      </AppText>
-      <View style={{ flexDirection: 'row' }}>
-        <View style={{ flex: 1 }}>
-          <TextButton
-            label={t('leave.dayEarlier')}
-            accessibilityLabel={t('leave.dayEarlierLabel', { field })}
-            onPress={() => onMove(-1)}
-            disabled={disabled || !canEarlier}
-            testID={`${testID}-earlier`}
-          />
-        </View>
-        <View style={{ flex: 1 }}>
-          <TextButton
-            label={t('leave.dayLater')}
-            accessibilityLabel={t('leave.dayLaterLabel', { field })}
-            onPress={() => onMove(1)}
-            disabled={disabled || !canLater}
-            testID={`${testID}-later`}
-          />
-        </View>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={t('leave.datesLabel', { range: value })}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        minHeight: INPUT_HEIGHT,
+        marginBottom: tokens.space.md,
+        paddingHorizontal: tokens.space.md,
+        paddingVertical: tokens.space.sm,
+        borderRadius: tokens.radius.field,
+        borderWidth: 1,
+        borderColor: tokens.color.borderStrong,
+        backgroundColor: pressed ? tokens.color.bgSurface : tokens.color.bgElevated,
+        flexDirection: 'row',
+        alignItems: 'center',
+      })}
+      testID={testID}
+    >
+      <View style={{ flex: 1 }}>
+        <AppText variant="secondary" color="textSecondary">
+          {t('leave.dates')}
+        </AppText>
+        <AppText variant="body" testID={`${testID}-value`}>
+          {value}
+        </AppText>
       </View>
-    </View>
+      <Icon name="calendar" size={22} color="brand" />
+    </Pressable>
   );
 }

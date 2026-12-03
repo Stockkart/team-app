@@ -62,6 +62,8 @@ export interface ProfileScreenProps extends ShellScreenProps {
   profile: AccountProfile | null;
   onEditDetails: () => void;
   onCompleteProfile: () => void;
+  /** The top bar's back arrow: Home (team-app-ux U1). */
+  onBack?: () => void;
 }
 
 /** The avatar on the header card (design: 72 dp, `onSoft`). */
@@ -80,6 +82,7 @@ export function ProfileScreen({
   profile,
   onEditDetails,
   onCompleteProfile,
+  onBack,
 }: ProfileScreenProps) {
   const { tokens, scheme } = useTheme();
   const avatar = useAvatarSource(deps.account, profile?.photoUrl);
@@ -178,7 +181,13 @@ export function ProfileScreen({
   const cancel = t('common.cancel');
 
   return (
-    <Screen title={t('profile.title')} scroll testID="screen-profile">
+    <Screen
+      title={t('profile.title')}
+      scroll
+      onBack={onBack}
+      backTestID="profile-back"
+      testID="screen-profile"
+    >
       <View
         style={{
           ...elevatedCard(tokens, scheme),

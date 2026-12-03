@@ -54,6 +54,7 @@ import {
   HistoryModule,
   JoinShopScreen,
   LeaveModule,
+  MarkRequestModule,
   OfflineScreen,
   PairScreen,
   PhoneAndPhotoScreen,
@@ -361,6 +362,7 @@ function homeGroup(route: Extract<AppRoute, { name: 'Home' }>, ctx: GroupContext
               state={state}
               onHaveCode={() => navigation.navigate(ROUTES.Pair)}
               onBack={() => navigation.popTo(ROUTES.Home)}
+              onAskMark={() => navigation.navigate(ROUTES.MarkRequest)}
             />
           </Refocus>
         )}
@@ -396,7 +398,12 @@ function homeGroup(route: Extract<AppRoute, { name: 'Home' }>, ctx: GroupContext
       <Stack.Screen name={ROUTES.History}>
         {({ navigation }) => (
           <Refocus shell={shell}>
-            <HistoryModule deps={deps} shell={shell} onBack={() => navigation.popTo(ROUTES.Home)} />
+            <HistoryModule
+              deps={deps}
+              shell={shell}
+              onBack={() => navigation.popTo(ROUTES.Home)}
+              onAskMark={() => navigation.navigate(ROUTES.MarkRequest)}
+            />
           </Refocus>
         )}
       </Stack.Screen>
@@ -404,6 +411,13 @@ function homeGroup(route: Extract<AppRoute, { name: 'Home' }>, ctx: GroupContext
         {({ navigation }) => (
           <Refocus shell={shell}>
             <LeaveModule deps={deps} shell={shell} onBack={() => navigation.popTo(ROUTES.Home)} />
+          </Refocus>
+        )}
+      </Stack.Screen>
+      <Stack.Screen name={ROUTES.MarkRequest}>
+        {({ navigation }) => (
+          <Refocus shell={shell}>
+            <MarkRequestModule deps={deps} shell={shell} onBack={() => navigation.goBack()} />
           </Refocus>
         )}
       </Stack.Screen>
@@ -417,6 +431,7 @@ function homeGroup(route: Extract<AppRoute, { name: 'Home' }>, ctx: GroupContext
               profile={profile}
               onEditDetails={() => navigation.navigate(ROUTES.EditDetails)}
               onCompleteProfile={() => navigation.navigate(ROUTES.CompleteProfile)}
+              onBack={() => navigation.popTo(ROUTES.Home)}
             />
           </Refocus>
         )}

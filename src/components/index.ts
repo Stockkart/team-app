@@ -6,6 +6,7 @@
  * 48 × 48 dp to the touch (`layout.ts`). Cards follow `surfaces.ts` (20 dp radius, light shadow /
  * dark edge); buttons are pills; `GradientHeader` is the one place `expo-linear-gradient` is used;
  * `PunchButton`, `LiveClock`, `StatusLine` and `TodayCard` are the check-in screen's parts (DD17).
+ * `TopBar`, the `Skeleton` placeholders and `CalendarSheet` are team-app-ux U1–U3.
  */
 export { talkbackLabel } from './a11y';
 export { AppMark, type AppMarkProps } from './AppMark';
@@ -21,6 +22,7 @@ export {
   type FormattedBanners,
 } from './Banner';
 export type { ButtonProps, ButtonVariant } from './Button';
+export { CalendarSheet, monthTitle, rangeSummary, type CalendarSheetProps } from './CalendarSheet';
 export { Chip, type ChipProps, type ChipTone } from './Chip';
 export { ConfirmSheet, type ConfirmSheetProps } from './ConfirmSheet';
 export { DangerButton, type DangerButtonProps } from './DangerButton';
@@ -94,9 +96,21 @@ export {
 } from './PunchButton';
 export { Screen, type ScreenProps } from './Screen';
 export { SecondaryButton, type SecondaryButtonProps } from './SecondaryButton';
+export {
+  Skeleton,
+  SkeletonBlock,
+  SkeletonDayCards,
+  SkeletonList,
+  SKELETON_MIN_OPACITY,
+  SKELETON_PULSE_MS,
+  type SkeletonBlockProps,
+  type SkeletonDayCardsProps,
+  type SkeletonListProps,
+} from './Skeleton';
 export { StatusCard, statusCardLabel, type StatusCardProps, type StatusTone } from './StatusCard';
 export { StatusLine, type StatusLineProps } from './StatusLine';
 export { cardFrame, elevatedCard } from './surfaces';
 export { TextButton, type TextButtonProps } from './TextButton';
 export { TodayCard, type TodayCardProps } from './TodayCard';
+export { TopBar, TOP_BAR_ICON_SIZE, type TopBarProps } from './TopBar';
 export { useConfirmSheet, type UseConfirmSheet } from './useConfirmSheet';

@@ -10,8 +10,11 @@
 
 // ── Enums (string-literal unions of the backend constants) ───────────────────
 
-/** Backend `PunchSource`: where a punch came from. `DEVICE_FILE` and `BRIDGE` stay reserved. */
-export type PunchSource = 'SELF' | 'BIOMETRIC_APP' | 'DEVICE_FILE' | 'BRIDGE';
+/**
+ * Backend `PunchSource`: where a punch came from. `REQUEST` = an approved attendance request.
+ * `DEVICE_FILE` and `BRIDGE` stay reserved.
+ */
+export type PunchSource = 'SELF' | 'BIOMETRIC_APP' | 'REQUEST' | 'DEVICE_FILE' | 'BRIDGE';
 
 /** Backend `PunchFlag`: marks on a stored punch that managers see. */
 export type PunchFlag =
@@ -23,7 +26,13 @@ export type PunchFlag =
   | 'RECORDED_OFFLINE';
 
 /** Backend `AttendanceSource`: where a stored day mark came from. */
-export type AttendanceSource = 'MANUAL' | 'BULK_PRESENT' | 'SELF_CHECK_IN' | 'BIOMETRIC_APP';
+export type AttendanceSource =
+  | 'MANUAL'
+  | 'BULK_PRESENT'
+  | 'SELF_CHECK_IN'
+  | 'BIOMETRIC_APP'
+  /** Worked out from an approved attendance request's punches. */
+  | 'REQUEST';
 
 /** Backend `PairingStatus`. */
 export type PairingStatus = 'ACTIVE' | 'UNPAIRED';

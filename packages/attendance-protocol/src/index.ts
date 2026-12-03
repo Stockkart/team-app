@@ -144,6 +144,20 @@ export type {
 } from './leave.types.js';
 export { MAX_LEAVE_DAYS, MAX_LEAVE_TEXT_LENGTH, isCancellable } from './leave.types.js';
 
+export type {
+  AttendanceRequestReason,
+  AttendanceRequestResponse,
+  AttendanceRequestStatus,
+  AttendanceRequestsPageResponse,
+  CreateAttendanceRequestRequest,
+  DecideAttendanceRequestRequest,
+} from './attendance-request.types.js';
+export {
+  ATTENDANCE_REQUEST_MAX_DAYS_BACK,
+  ATTENDANCE_REQUEST_MAX_NOTE,
+  ATTENDANCE_REQUEST_REASONS,
+} from './attendance-request.types.js';
+
 export {
   OAUTH_ACCOUNT_NOT_FOUND,
   OAUTH_ACCOUNT_NOT_FOUND_CODE,

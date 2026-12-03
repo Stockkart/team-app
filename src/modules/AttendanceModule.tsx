@@ -29,10 +29,17 @@
  */
 import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
 
 import type { ShellScreenProps } from '../app/screenProps';
-import { Screen, StatusCard, TextButton } from '../components';
+import {
+  PUNCH_DIAMETER,
+  Screen,
+  Skeleton,
+  SkeletonBlock,
+  StatusCard,
+  TextButton,
+} from '../components';
 import { t } from '../i18n';
 import type { BiometricSignerErrorCode } from '../signer/BiometricSigner';
 import type { StoredWorkerState } from '../state/authStore';
@@ -44,12 +51,20 @@ export interface AttendanceModuleProps extends ShellScreenProps {
   /** "I have a code": open the pairing screen with the worker pairing flow (R7.2). */
   onHaveCode: () => void;
   onBack: () => void;
+  /** "Couldn't check in? Ask your manager": the attendance request screen (phase 2). */
+  onAskMark?: () => void;
 }
 
 /** Whether this phone holds a pairing; `null` while the store is being read. */
 type Paired = boolean | null;
 
-export function AttendanceModule({ deps, shell, onHaveCode, onBack }: AttendanceModuleProps) {
+export function AttendanceModule({
+  deps,
+  shell,
+  onHaveCode,
+  onBack,
+  onAskMark,
+}: AttendanceModuleProps) {
   const { tokens } = useTheme();
   const [paired, setPaired] = useState<Paired>(null);
   /** Why the module went back to Not enabled, when a screen or the worker found out (R7.8). */
@@ -111,22 +126,31 @@ export function AttendanceModule({ deps, shell, onHaveCode, onBack }: Attendance
     [deps.pairingStore, ended],
   );
 
-  const back = <TextButton label={t('common.back')} onPress={onBack} testID="attendance-back" />;
-
   if (paired === null) {
     return (
-      <Screen title={t('attendance.title')} testID="screen-attendance">
-        {back}
+      <Screen
+        title={t('attendance.title')}
+        onBack={onBack}
+        backTestID="attendance-back"
+        testID="screen-attendance"
+      >
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator accessibilityLabel={t('common.loading')} color={tokens.color.brand} />
+          <Skeleton testID="attendance-loading">
+            <SkeletonBlock width={PUNCH_DIAMETER} height={PUNCH_DIAMETER} onCanvas />
+          </Skeleton>
         </View>
       </Screen>
     );
   }
 
   return (
-    <Screen scroll testID="screen-attendance">
-      {back}
+    <Screen
+      title={t('attendance.title')}
+      scroll
+      onBack={onBack}
+      backTestID="attendance-back"
+      testID="screen-attendance"
+    >
       {!paired && endedMessage ? (
         <View style={{ marginBottom: tokens.space.md }}>
           <StatusCard title={endedMessage} tone="warning" testID="attendance-ended" />
@@ -147,6 +171,14 @@ export function AttendanceModule({ deps, shell, onHaveCode, onBack }: Attendance
           onSignerError={onSignerError}
         />
       </View>
+      {onAskMark ? (
+        <TextButton
+          link
+          label={t('markRequest.open')}
+          onPress={onAskMark}
+          testID="attendance-ask-mark"
+        />
+      ) : null}
     </Screen>
   );
 }

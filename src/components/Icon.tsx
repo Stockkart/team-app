@@ -6,7 +6,7 @@
  * `info`, `check`, `warning` and `cross` lead a StatusCard or Chip by tone. The screens of the
  * redesign (task 20.3) add `store` (the Join result card), `hourglass` (Waiting), `camera` (the
  * photo picker's badge), `chevron` (list rows), `document` and `lock` (Complete your profile),
- * `arrowIn` and `arrowOut` (History rows). Each is `size` dp square in the colour token given
+ * `arrowIn` and `arrowOut` (History rows); `back` (a chevron pointing left) leads the top bar. Each is `size` dp square in the colour token given
  * (`brand` by default; `contrast.test.ts` measures every token pair an icon is drawn in, 3:1).
  *
  * Icons are decoration: the tile, card or chip that holds one carries the TalkBack label, so the
@@ -34,7 +34,8 @@ export type IconName =
   | 'lock'
   | 'arrowIn'
   | 'arrowOut'
-  | 'calendar';
+  | 'calendar'
+  | 'back';
 
 export const ICON_NAMES: readonly IconName[] = [
   'fingerprint',
@@ -55,6 +56,7 @@ export const ICON_NAMES: readonly IconName[] = [
   'arrowIn',
   'arrowOut',
   'calendar',
+  'back',
 ];
 
 export interface IconProps {
@@ -306,6 +308,9 @@ export function Icon({ name, size, color = 'brand', testID }: IconProps) {
       break;
     case 'chevron':
       glyph = <View style={chevron(size * 0.45, size * 0.12, size / 2)} />;
+      break;
+    case 'back':
+      glyph = <View style={chevron(size * 0.45, size * 0.36, size / 2, '-135deg')} />;
       break;
     case 'document':
       glyph = (

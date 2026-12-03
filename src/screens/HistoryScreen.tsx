@@ -27,7 +27,7 @@
  */
 import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 
 import { flagSentence } from '@stockkart/attendance-protocol';
 
@@ -39,6 +39,7 @@ import {
   ROW_HEIGHT,
   ROW_ICON_CIRCLE,
   ROW_ICON_SIZE,
+  SkeletonDayCards,
   StatusCard,
 } from '../components';
 import type { HistoryCache, HistoryEntry } from '../history/HistoryCache';
@@ -177,8 +178,8 @@ export function HistoryScreen({ deps, onUnpaired }: HistoryScreenProps) {
 
   if (shown.phase === 'loading') {
     return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator color={tokens.color.brand} accessibilityLabel={t('common.loading')} />
+      <View style={{ flex: 1 }}>
+        <SkeletonDayCards days={3} testID="history-loading" />
       </View>
     );
   }

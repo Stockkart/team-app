@@ -36,7 +36,7 @@
  */
 import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
 
 import type { AppStatusResponse } from '@stockkart/attendance-protocol';
 
@@ -46,8 +46,11 @@ import {
   Chip,
   LiveClock,
   PrimaryButton,
+  PUNCH_DIAMETER,
   PunchButton,
   SecondaryButton,
+  Skeleton,
+  SkeletonBlock,
   StatusCard,
   StatusLine,
   TodayCard,
@@ -330,7 +333,9 @@ export function PunchScreen({
 
       <View style={{ marginTop: tokens.space.lg, alignItems: 'center' }}>
         {loading && status == null ? (
-          <ActivityIndicator accessibilityLabel={t('common.loading')} color={tokens.color.brand} />
+          <Skeleton testID="punch-loading">
+            <SkeletonBlock width={PUNCH_DIAMETER} height={PUNCH_DIAMETER} onCanvas />
+          </Skeleton>
         ) : (
           <PunchButton
             direction={direction}

@@ -109,6 +109,8 @@ export function EditDetailsScreen({ deps, shell, profile, onDone }: EditDetailsS
     <Screen
       title={t('editDetails.title')}
       scroll
+      onBack={onDone}
+      backTestID="edit-details-back"
       footer={
         <PrimaryButton
           label={t('editDetails.save')}

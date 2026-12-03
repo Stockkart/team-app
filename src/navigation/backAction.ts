@@ -52,6 +52,7 @@ export const PARENT_OF: Readonly<Partial<Record<RouteName, RouteName>>> = {
   [ROUTES.EditDetails]: ROUTES.Profile,
   [ROUTES.CompleteProfile]: ROUTES.Profile,
   [ROUTES.Pair]: ROUTES.Attendance,
+  [ROUTES.MarkRequest]: ROUTES.Attendance,
   [ROUTES.Consent]: ROUTES.Pair,
   [ROUTES.PhoneAndPhoto]: ROUTES.CreateAccount,
 };
