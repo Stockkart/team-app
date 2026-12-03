@@ -46,6 +46,7 @@ export const ROUTES = {
   Leave: 'Leave',
   MarkRequest: 'MarkRequest',
   Notices: 'Notices',
+  Pay: 'Pay',
   Profile: 'Profile',
   EditDetails: 'EditDetails',
   CompleteProfile: 'CompleteProfile',
@@ -114,6 +115,7 @@ export type RootStackParamList = {
   Leave: undefined;
   MarkRequest: undefined;
   Notices: undefined;
+  Pay: undefined;
   Profile: undefined;
   EditDetails: undefined;
   CompleteProfile: undefined;

@@ -50,7 +50,10 @@ export type HrNotificationType =
   | 'ATTENDANCE_CLOSING_SOON'
   | 'LEAVE_DEADLINE_SOON'
   | 'PAYROLL_REVIEW_OPEN'
-  | 'PAYROLL_REVIEW_OVERDUE';
+  | 'PAYROLL_REVIEW_OVERDUE'
+  | 'PAYSLIP_READY'
+  | 'SALARY_PAID'
+  | 'PAY_QUERY';
 
 /** The four notification types this feature adds, for exhaustive rendering tests. */
 export const WORKER_NOTIFICATION_TYPES: readonly HrNotificationType[] = [
@@ -64,7 +67,7 @@ export const WORKER_NOTIFICATION_TYPES: readonly HrNotificationType[] = [
  * The module keys this app version knows (`WorkerModules.forShop`, design DD10). The server's list
  * is `string[]`: a key not in this union is shown as the "Update the app to use this" tile (R6.6).
  */
-export type ModuleKey = 'ATTENDANCE' | 'HISTORY' | 'LEAVE' | 'NOTICES' | 'PROFILE';
+export type ModuleKey = 'ATTENDANCE' | 'HISTORY' | 'LEAVE' | 'NOTICES' | 'PAY' | 'PROFILE';
 
 /** Every {@link ModuleKey}, in the order the server sends them today. */
 export const MODULE_KEYS: readonly ModuleKey[] = [
@@ -72,6 +75,7 @@ export const MODULE_KEYS: readonly ModuleKey[] = [
   'HISTORY',
   'LEAVE',
   'NOTICES',
+  'PAY',
   'PROFILE',
 ];
 

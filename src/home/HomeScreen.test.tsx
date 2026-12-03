@@ -270,6 +270,18 @@ describe('WorkerHomeScreen (R6.4–R6.7)', () => {
     expect(h.shell.refresh).not.toHaveBeenCalled();
   });
 
+  it('payslip-ready and salary-paid banners open My pay (team-app-pay A3.3)', async () => {
+    for (const type of ['PAYSLIP_READY', 'SALARY_PAID'] as const) {
+      const rows = [notification('n1', 'Your payslip for November 2026 is ready.', type)];
+      const h = harness({ unread: rows });
+      h.account.notifications.mockResolvedValue({ items: rows, unread: rows.length });
+      const { onOpenModule } = renderHome(h);
+      fireEvent.click(await screen.findByTestId('home-banners-n1'));
+      await waitFor(() => expect(onOpenModule).toHaveBeenCalledWith('PAY'));
+      cleanup();
+    }
+  });
+
   it('has no primary button: the Attendance tile is the primary action (R6.4, R12.5)', () => {
     renderHome(harness());
     expect(screen.queryByTestId('screen-home-footer')).toBeNull();

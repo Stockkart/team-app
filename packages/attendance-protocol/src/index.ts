@@ -182,3 +182,19 @@ export {
 export type { WorkerErrorCode } from './worker-messages.js';
 
 export { PHONE_COUNTRY_CODE, PHONE_LOCAL_DIGITS, isValidPhone, normalisePhone } from './phone.js';
+
+export type {
+  PayQueryRequest,
+  WorkerAdvanceRow,
+  WorkerDayCounts,
+  WorkerPayItem,
+  WorkerPayResponse,
+  WorkerPaymentMethod,
+  WorkerPaymentStatus,
+  WorkerPayslipResponse,
+  WorkerPayslipSummary,
+  WorkerPayType,
+  WorkerSalary,
+  WorkerStatutoryAmounts,
+} from './pay.types.js';
+export { PAY_QUERIES_PER_DAY, PAY_QUERY_MAX_NOTE } from './pay.types.js';

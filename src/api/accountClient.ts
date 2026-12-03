@@ -54,6 +54,7 @@ import type {
   MarkNotificationReadResponse,
   MyLeaveResponse,
   PairingBootstrap,
+  PayQueryRequest,
   PunchResponse,
   RequestLeaveRequest,
   ShopLookupResponse,
@@ -62,6 +63,9 @@ import type {
   WorkerErrorCode,
   WorkerNoticeResponse,
   WorkerNotificationsResponse,
+  WorkerPayResponse,
+  WorkerPayslipResponse,
+  WorkerPayslipSummary,
   WorkerProfileResponse,
   WorkerStateResponse,
 } from '@stockkart/attendance-protocol';
@@ -223,6 +227,11 @@ export const ACCOUNT_ROUTES = {
     `/hr/worker/attendance-requests/${encodeURIComponent(id)}/withdraw`,
   notices: '/hr/worker/notices',
   readNotice: (id: string) => `/hr/worker/notices/${encodeURIComponent(id)}/read`,
+  pay: '/hr/worker/pay',
+  payslips: '/hr/worker/payslips',
+  payslip: (id: string) => `/hr/worker/payslips/${encodeURIComponent(id)}`,
+  payslipPdf: (id: string) => `/hr/worker/payslips/${encodeURIComponent(id)}/pdf`,
+  payQueries: '/hr/worker/pay-queries',
   notifications: '/hr/worker/notifications',
   markRead: (id: string) => `/hr/worker/notifications/${encodeURIComponent(id)}/read`,
   photo: '/users/me/photo',
@@ -508,6 +517,42 @@ export class AccountClient {
     return this.session<MarkNotificationReadResponse>('POST', ACCOUNT_ROUTES.readNotice(id), {
       body: {},
     });
+  }
+
+  // ---- my pay (team-app-pay) ----
+
+  /** Salary, PF/ESI ids, advance, days so far this salary month and the month under review. */
+  pay(): Promise<WorkerPayResponse> {
+    return this.session<WorkerPayResponse>('GET', ACCOUNT_ROUTES.pay);
+  }
+
+  /** Finalised months, newest first. */
+  payslips(): Promise<WorkerPayslipSummary[]> {
+    return this.session<WorkerPayslipSummary[]>('GET', ACCOUNT_ROUTES.payslips);
+  }
+
+  /** One finalised payslip as the PDF shows it. */
+  payslip(lineId: string): Promise<WorkerPayslipResponse> {
+    return this.session<WorkerPayslipResponse>('GET', ACCOUNT_ROUTES.payslip(lineId));
+  }
+
+  /** "Something looks wrong" about the month under review, to the payroll people. */
+  payQuery(request: PayQueryRequest): Promise<{ sent: boolean }> {
+    return this.session<{ sent: boolean }>('POST', ACCOUNT_ROUTES.payQueries, { body: request });
+  }
+
+  /**
+   * Where to download a payslip PDF from: the absolute URI and the `Authorization` header (the
+   * file is fetched natively, not through `fetch`). Throws {@link NoSession} when signed out.
+   */
+  async payslipPdfSource(
+    lineId: string,
+  ): Promise<{ uri: string; headers: Record<string, string> }> {
+    const token = await this.requireToken();
+    return {
+      uri: `${this.origin}${this.basePath}${ACCOUNT_ROUTES.payslipPdf(lineId)}`,
+      headers: { Authorization: `Bearer ${token}` },
+    };
   }
 
   // ---- notifications (R10.1) ----
