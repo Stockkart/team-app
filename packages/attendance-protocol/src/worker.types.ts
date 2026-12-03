@@ -46,7 +46,11 @@ export type HrNotificationType =
   | 'ATTENDANCE_REQUESTED'
   | 'ATTENDANCE_REQUEST_APPROVED'
   | 'ATTENDANCE_REQUEST_REJECTED'
-  | 'NOTICE';
+  | 'NOTICE'
+  | 'ATTENDANCE_CLOSING_SOON'
+  | 'LEAVE_DEADLINE_SOON'
+  | 'PAYROLL_REVIEW_OPEN'
+  | 'PAYROLL_REVIEW_OVERDUE';
 
 /** The four notification types this feature adds, for exhaustive rendering tests. */
 export const WORKER_NOTIFICATION_TYPES: readonly HrNotificationType[] = [

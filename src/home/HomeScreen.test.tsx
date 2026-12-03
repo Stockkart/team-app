@@ -243,6 +243,22 @@ describe('WorkerHomeScreen (R6.4–R6.7)', () => {
     expect(screen.queryByTestId('home-banners-n2')).toBeNull();
   });
 
+  it('a leave-deadline banner opens Leave (payroll-cycle P3.1)', async () => {
+    const rows = [
+      notification(
+        'n1',
+        'Ask for any leave for December before the end of 28 Dec.',
+        'LEAVE_DEADLINE_SOON',
+      ),
+    ];
+    const h = harness({ unread: rows });
+    h.account.notifications.mockResolvedValue({ items: rows, unread: rows.length });
+    const { onOpenModule } = renderHome(h);
+    fireEvent.click(await screen.findByTestId('home-banners-n1'));
+    await waitFor(() => expect(onOpenModule).toHaveBeenCalledWith('LEAVE'));
+    expect(h.account.markRead).toHaveBeenCalledWith('n1');
+  });
+
   it('a notice banner opens Notices (team-app-requests-notices R3.3)', async () => {
     const rows = [notification('n1', 'Notice: Shop closed on Sunday', 'NOTICE')];
     const h = harness({ unread: rows });
