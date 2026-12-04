@@ -73,6 +73,10 @@ export const HOME_AVATAR_SIZE = 56;
 const PROFILE_REQUESTED = 'PROFILE_REQUESTED';
 /** A notice's banner opens Notices (team-app-requests-notices R3.3). */
 const NOTICE = 'NOTICE';
+/** "Ask for any leave for December before …" opens Leave (payroll-cycle P3.1). */
+const LEAVE_DEADLINE_SOON = 'LEAVE_DEADLINE_SOON';
+/** "Your payslip … is ready" and "Your salary … was paid" open My pay (team-app-pay A3.3). */
+const PAY_TYPES: readonly string[] = ['PAYSLIP_READY', 'SALARY_PAID'];
 
 /**
  * The Attendance tile's line for the phone's `today`: the server's times when they are for this
@@ -111,6 +115,14 @@ export function WorkerHomeScreen({
         }
         if (item.type === NOTICE) {
           onOpenModule('NOTICES');
+          return;
+        }
+        if (item.type === LEAVE_DEADLINE_SOON) {
+          onOpenModule('LEAVE');
+          return;
+        }
+        if (item.type && PAY_TYPES.includes(item.type)) {
+          onOpenModule('PAY');
           return;
         }
         return shell.refresh();

@@ -56,6 +56,7 @@ import {
   LeaveModule,
   MarkRequestModule,
   NoticesModule,
+  PayModule,
   OfflineScreen,
   PairScreen,
   PhoneAndPhotoScreen,
@@ -429,6 +430,13 @@ function homeGroup(route: Extract<AppRoute, { name: 'Home' }>, ctx: GroupContext
           </Refocus>
         )}
       </Stack.Screen>
+      <Stack.Screen name={ROUTES.Pay}>
+        {({ navigation }) => (
+          <Refocus shell={shell}>
+            <PayModule deps={deps} shell={shell} onBack={() => navigation.popTo(ROUTES.Home)} />
+          </Refocus>
+        )}
+      </Stack.Screen>
       <Stack.Screen name={ROUTES.Profile}>
         {({ navigation }) => (
           <Refocus shell={shell}>
@@ -466,14 +474,17 @@ function homeGroup(route: Extract<AppRoute, { name: 'Home' }>, ctx: GroupContext
 }
 
 /** The route each known module key opens (R6.4). */
-const MODULE_ROUTE: Record<ModuleKey, 'Attendance' | 'History' | 'Leave' | 'Notices' | 'Profile'> =
-  {
-    ATTENDANCE: ROUTES.Attendance,
-    HISTORY: ROUTES.History,
-    LEAVE: ROUTES.Leave,
-    NOTICES: ROUTES.Notices,
-    PROFILE: ROUTES.Profile,
-  };
+const MODULE_ROUTE: Record<
+  ModuleKey,
+  'Attendance' | 'History' | 'Leave' | 'Notices' | 'Pay' | 'Profile'
+> = {
+  ATTENDANCE: ROUTES.Attendance,
+  HISTORY: ROUTES.History,
+  LEAVE: ROUTES.Leave,
+  NOTICES: ROUTES.Notices,
+  PAY: ROUTES.Pay,
+  PROFILE: ROUTES.Profile,
+};
 
 /**
  * Re-resolves the shell each time the screen inside regains focus (design "State machine": "every

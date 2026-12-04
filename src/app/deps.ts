@@ -64,6 +64,8 @@ import { expoPhotoModules } from '../account/expoPhoto';
 import type { PhotoModules } from '../account/photo';
 import { appStateForeground } from './foreground';
 import type { PairingEnded } from './pairingEnded';
+import { expoPayslipFiles } from '../pay/expoPayslipFiles';
+import type { PayslipFiles } from '../pay/payslipFiles';
 import type { ForegroundSource } from './useAppState';
 
 export interface AppDeps {
@@ -101,6 +103,8 @@ export interface AppDeps {
   workerPairingFlow: PairingFlow;
   /** The app came to the foreground: the shell re-resolves (R3.10). */
   foreground: ForegroundSource;
+  /** Saves a payslip PDF and opens the share sheet (team-app-pay A2.3). */
+  payslipFiles: PayslipFiles;
 }
 
 /** Builds the app's dependencies once, at start-up, and starts the sync worker. */
@@ -198,5 +202,6 @@ export function createAppDeps(): AppDeps {
     },
     workerPairingFlow,
     foreground: appStateForeground,
+    payslipFiles: expoPayslipFiles,
   };
 }

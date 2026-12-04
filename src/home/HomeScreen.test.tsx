@@ -243,6 +243,22 @@ describe('WorkerHomeScreen (R6.4–R6.7)', () => {
     expect(screen.queryByTestId('home-banners-n2')).toBeNull();
   });
 
+  it('a leave-deadline banner opens Leave (payroll-cycle P3.1)', async () => {
+    const rows = [
+      notification(
+        'n1',
+        'Ask for any leave for December before the end of 28 Dec.',
+        'LEAVE_DEADLINE_SOON',
+      ),
+    ];
+    const h = harness({ unread: rows });
+    h.account.notifications.mockResolvedValue({ items: rows, unread: rows.length });
+    const { onOpenModule } = renderHome(h);
+    fireEvent.click(await screen.findByTestId('home-banners-n1'));
+    await waitFor(() => expect(onOpenModule).toHaveBeenCalledWith('LEAVE'));
+    expect(h.account.markRead).toHaveBeenCalledWith('n1');
+  });
+
   it('a notice banner opens Notices (team-app-requests-notices R3.3)', async () => {
     const rows = [notification('n1', 'Notice: Shop closed on Sunday', 'NOTICE')];
     const h = harness({ unread: rows });
@@ -252,6 +268,18 @@ describe('WorkerHomeScreen (R6.4–R6.7)', () => {
     await waitFor(() => expect(onOpenModule).toHaveBeenCalledWith('NOTICES'));
     expect(h.account.markRead).toHaveBeenCalledWith('n1');
     expect(h.shell.refresh).not.toHaveBeenCalled();
+  });
+
+  it('payslip-ready and salary-paid banners open My pay (team-app-pay A3.3)', async () => {
+    for (const type of ['PAYSLIP_READY', 'SALARY_PAID'] as const) {
+      const rows = [notification('n1', 'Your payslip for November 2026 is ready.', type)];
+      const h = harness({ unread: rows });
+      h.account.notifications.mockResolvedValue({ items: rows, unread: rows.length });
+      const { onOpenModule } = renderHome(h);
+      fireEvent.click(await screen.findByTestId('home-banners-n1'));
+      await waitFor(() => expect(onOpenModule).toHaveBeenCalledWith('PAY'));
+      cleanup();
+    }
   });
 
   it('has no primary button: the Attendance tile is the primary action (R6.4, R12.5)', () => {

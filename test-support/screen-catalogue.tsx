@@ -46,6 +46,7 @@ import { HistoryModule } from '../src/modules/HistoryModule';
 import { LeaveModule } from '../src/modules/LeaveModule';
 import { MarkRequestModule } from '../src/modules/MarkRequestModule';
 import { NoticesModule } from '../src/modules/NoticesModule';
+import { PayModule } from '../src/modules/PayModule';
 import { CompleteProfileScreen } from '../src/profile/CompleteProfileScreen';
 import { EditDetailsScreen } from '../src/profile/EditDetailsScreen';
 import { ProfileScreen } from '../src/profile/ProfileScreen';
@@ -613,6 +614,158 @@ const notice: ScreenCase = {
   primaryButtons: 0,
 };
 
+function payDeps(): AppDeps {
+  return {
+    account: {
+      pay: vi.fn(async () => ({
+        salary: {
+          payType: 'MONTHLY',
+          amount: 18000,
+          effectiveFrom: '2025-04',
+          monthly: 18000,
+          split: [
+            { label: 'Basic', amount: 9000 },
+            { label: 'HRA', amount: 3600 },
+            { label: 'Special allowance', amount: 5400 },
+          ],
+        },
+        statutory: {
+          pf: true,
+          esi: true,
+          professionalTax: false,
+          uan: '100200300400',
+          esiNumber: '3100123456',
+        },
+        advance: {
+          outstanding: 2000,
+          monthlyDeduction: 1000,
+          rows: [
+            {
+              date: '2025-03-01',
+              kind: 'GIVEN',
+              advanceId: 'a1',
+              amount: 3000,
+              balance: 3000,
+              cancelled: false,
+            },
+            {
+              date: '2025-04-30',
+              kind: 'RECOVERED',
+              advanceId: 'a1',
+              period: '2025-04',
+              amount: 1000,
+              balance: 2000,
+              cancelled: false,
+            },
+          ],
+        },
+        month: {
+          period: '2025-05',
+          fromDate: '2025-05-01',
+          toDate: '2025-05-31',
+          days: { present: 9, absent: 1, weekOff: 1, unmarked: 1 },
+        },
+        review: {
+          period: '2025-04',
+          fromDate: '2025-04-01',
+          toDate: '2025-04-30',
+          submitBy: '2025-05-03',
+        },
+      })),
+      payslips: vi.fn(async () => [
+        {
+          lineId: 'l1',
+          runId: 'r1',
+          period: '2025-04',
+          net: 15705,
+          paymentStatus: 'PAID',
+          paidAt: '2025-05-02',
+          fromDate: '2025-04-01',
+          toDate: '2025-04-30',
+        },
+      ]),
+      payslip: vi.fn(async () => ({
+        lineId: 'l1',
+        period: '2025-04',
+        fromDate: '2025-04-01',
+        toDate: '2025-04-30',
+        payType: 'MONTHLY',
+        rateAmount: 18000,
+        dayCounts: { present: 25, weekOff: 4, holiday: 1, paidDays: 30, basisDays: 30 },
+        earnings: [
+          { kind: 'BASIC', label: 'Basic', amount: 9000 },
+          { kind: 'HRA', label: 'HRA', amount: 3600 },
+          { kind: 'SPECIAL_ALLOWANCE', label: 'Special allowance', amount: 5400 },
+        ],
+        deductions: [
+          { kind: 'PF', label: 'Provident fund (PF)', amount: 2160 },
+          { kind: 'ESI', label: 'ESI', amount: 135 },
+        ],
+        statutory: {
+          pfWages: 18000,
+          pfEmployee: 2160,
+          pfEmployerPension: 1499,
+          pfEmployerFund: 661,
+          esiWages: 18000,
+          esiEmployee: 135,
+          esiEmployer: 585,
+          professionalTax: 0,
+        },
+        gross: 18000,
+        totalDeductions: 2295,
+        rounding: 0,
+        net: 15705,
+        advanceOutstandingAfter: null,
+        paymentStatus: 'PAID',
+        paidAt: '2025-05-02',
+        paymentMethod: 'BANK',
+        uan: '100200300400',
+        esiNumber: '3100123456',
+      })),
+      payQuery: vi.fn(async () => ({ sent: true })),
+    },
+    payslipFiles: { saveAndShare: vi.fn(async () => undefined) },
+    openUrl: vi.fn(async () => undefined),
+  } as unknown as AppDeps;
+}
+
+const pay: ScreenCase = {
+  name: 'My pay',
+  element: () => <PayModule deps={payDeps()} shell={shellActions()} onBack={vi.fn()} />,
+  ready: () => screen.findByTestId('pay-slip-l1'),
+  primaryButtons: 0,
+};
+
+const payslip: ScreenCase = {
+  name: 'My pay · payslip',
+  element: () => <PayModule deps={payDeps()} shell={shellActions()} onBack={vi.fn()} />,
+  ready: async () => {
+    (await screen.findByTestId('pay-slip-l1')).click();
+    await screen.findByTestId('payslip-earnings');
+  },
+  primaryButtons: 1,
+};
+
+const payAdvance: ScreenCase = {
+  name: 'My pay · advance',
+  element: () => <PayModule deps={payDeps()} shell={shellActions()} onBack={vi.fn()} />,
+  ready: async () => {
+    (await screen.findByTestId('pay-advance-all')).click();
+    await screen.findByTestId('pay-advance-rows');
+  },
+  primaryButtons: 0,
+};
+
+const payQuery: ScreenCase = {
+  name: 'My pay · something wrong',
+  element: () => <PayModule deps={payDeps()} shell={shellActions()} onBack={vi.fn()} />,
+  ready: async () => {
+    (await screen.findByTestId('pay-something-wrong')).click();
+    await screen.findByTestId('screen-pay-query');
+  },
+  primaryButtons: 1,
+};
+
 function profile(server: Partial<WorkerProfileResponse>, label: string): ScreenCase {
   return {
     name: `Profile · ${label}`,
@@ -708,6 +861,10 @@ export const SCREEN_CASES: readonly ScreenCase[] = [
   askMark,
   notices,
   notice,
+  pay,
+  payslip,
+  payAdvance,
+  payQuery,
   profile({}, 'paired'),
   profile({ profileRequested: true }, 'details requested'),
   editDetails,

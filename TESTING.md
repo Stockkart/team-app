@@ -447,6 +447,20 @@ Expect: the screen "Add your phone number" with the helper "We'll use this numbe
 **Log out** from the step → **Log out of Stockkart?** → confirm → **Sign in**.
 Server: `users` row for J has `phone: "9876543210"` after the Save and the `name` unchanged; the request was `PUT /api/v1/users/me/profile` with body `{"phone":"9876543210"}` and no `name` key; the earlier `12345` produced no request; `GET /api/v1/hr/worker/me` after the Save answers `account.phone: "9876543210"`.
 
+#### S. My pay (team-app-pay)
+
+**W33. Payslips, amounts hidden, PDF (A2, A7).**
+On the web, finalise a month that includes a linked worker (Payroll → month → **Submit and finalise**). On the phone: a banner "Your payslip for <Month YYYY> is ready." → tap it → **My pay**.
+Expect: every amount reads "₹ ••••" and the top shows **Show amounts**; tap it → the amounts, and the button reads **Hide amounts**; go back to Home and open **My pay** again → hidden again. Under "Payslips" the month with "Not paid yet". Tap it → "Payslip · <Month YYYY>", "Salary for <dates>", Days, Earnings with "Gross pay", Deductions (PF, ESI, professional tax when on) with "Total deductions", "Your shop also pays" with the employer's PF and ESI, and "Net pay". **Download payslip** → the share sheet with `payslip-<YYYY-MM>.pdf`; open it in a PDF viewer → the same payslip as the web's. Airplane mode → **Download payslip** → "Couldn't download the payslip. Try again when you have network."
+On the web record the payment (**Mark paid**, UPI) → on the phone a banner "Your salary for <Month YYYY> was paid (UPI) on <d Mon YYYY>." → tap it → My pay; the month reads "Paid on <date>" and the payslip "Paid on <date> by UPI".
+Server: `hr_notifications` rows `PAYSLIP_READY` and `SALARY_PAID` for the worker's `recipientUserId`; `GET /api/v1/hr/worker/payslips/<another worker's line>` → 404.
+
+**W34. Salary, PF/ESI, advance, this month so far (A4, A5, D8).**
+Expect under "This month so far": the salary month's dates, "Present" and only the other day kinds that are not zero, no rupee amount, and "Days counted until today. Pay is worked out when the month closes." Under "My salary": "Pay" with "<amount> a month / a day / a year" and "From <Month YYYY>"; for a yearly CTC also "Comes to <amount> a month"; with the shop's split on, Basic, HRA, allowances and Special allowance. Under "PF, ESI and professional tax": each with **Taken** or **Not taken** as HR settings and the employee's boxes say, the UAN and ESI number ("Not added yet" when blank); press and hold the UAN → the phone's copy menu; **Open EPFO passbook** and **Open ESIC** open the browser. With an advance: "Still owed", "Comes off each month" and **See every entry** → the entries, newest first.
+
+**W35. Something wrong? (A6).**
+After the salary month's last day and before it is finalised (create the run on the web and leave it as a draft): My pay shows "<Month YYYY> is being checked" with **Something wrong?** → "Something wrong?" screen. **Send** with an empty note → "Write what looks wrong." Pick a day in the month, type a note → **Send** → back on My pay with "Sent. The payroll person will see it." On the web, the owner's bell shows "Question about pay" with "<name> about <Month YYYY> (<d Mon>): <note>" and opens Payroll. Send four more notes (five in all) → the sixth says "You have sent 5 notes today. Try again tomorrow". Finalise the month → the "being checked" card goes.
+
 ### 6.3 Server-side checks for section 6
 
 ```js
