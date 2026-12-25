@@ -215,6 +215,7 @@ function signedOutGroup(route: Extract<AppRoute, { name: 'SignedOut' }>, ctx: Gr
               deps={deps}
               shell={shell}
               sessionEnded={route.sessionEnded}
+              signedInElsewhere={route.endReason === 'SIGNED_IN_ELSEWHERE'}
               onCreateAccount={() => navigation.navigate(ROUTES.CreateAccount)}
               onGoogleNeedsSignup={(params) => navigation.navigate(ROUTES.PhoneAndPhoto, params)}
             />

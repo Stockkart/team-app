@@ -22,6 +22,7 @@ export {
   type FormattedBanners,
 } from './Banner';
 export { Badge, BADGE_MAX, BADGE_SIZE, badgeText, type BadgeProps } from './Badge';
+export { BottomSheet, type BottomSheetProps } from './BottomSheet';
 export type { ButtonProps, ButtonVariant } from './Button';
 export { CalendarSheet, monthTitle, rangeSummary, type CalendarSheetProps } from './CalendarSheet';
 export { Chip, type ChipProps, type ChipTone } from './Chip';

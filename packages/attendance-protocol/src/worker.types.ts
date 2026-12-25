@@ -32,8 +32,11 @@ export type EmployeeStatus = 'ACTIVE' | 'EXITED';
 
 /**
  * Backend `HrNotificationType`: the three HR-module leave types plus the four worker-app types
- * (R4.13, R8.7, R10.2). An approval in LINK mode sends `JOIN_REQUEST_APPROVED` like any other
- * (R10.2). A type this version does not know is rendered as plain text, never thrown.
+ * (R4.13, R8.7, R10.2), and the later additions. An approval in LINK mode sends
+ * `JOIN_REQUEST_APPROVED` like any other (R10.2). `LEAVE_CANCEL_REQUESTED` and
+ * `PROFILE_CHANGE_REQUESTED` go to approvers; `DEVICE_REPLACED`, `LEAVE_CANCEL_APPROVED`,
+ * `LEAVE_CANCEL_KEPT`, `PROFILE_CHANGE_APPROVED` and `PROFILE_CHANGE_REJECTED` to the worker. A
+ * type this version does not know is rendered as plain text, never thrown.
  */
 export type HrNotificationType =
   | 'LEAVE_REQUESTED'
@@ -53,7 +56,14 @@ export type HrNotificationType =
   | 'PAYROLL_REVIEW_OVERDUE'
   | 'PAYSLIP_READY'
   | 'SALARY_PAID'
-  | 'PAY_QUERY';
+  | 'PAY_QUERY'
+  | 'DEVICE_REPLACED'
+  | 'LEAVE_CANCEL_REQUESTED'
+  | 'LEAVE_CANCEL_APPROVED'
+  | 'LEAVE_CANCEL_KEPT'
+  | 'PROFILE_CHANGE_REQUESTED'
+  | 'PROFILE_CHANGE_APPROVED'
+  | 'PROFILE_CHANGE_REJECTED';
 
 /** The four notification types this feature adds, for exhaustive rendering tests. */
 export const WORKER_NOTIFICATION_TYPES: readonly HrNotificationType[] = [
@@ -111,6 +121,8 @@ export interface HrNotificationResponse {
   attendanceRequestId?: string | null;
   /** The notice this is about (NOTICE rows); null for other types. */
   noticeId?: string | null;
+  /** The profile change request this is about (PROFILE_CHANGE_* rows); null for other types. */
+  profileChangeRequestId?: string | null;
 }
 
 /**
@@ -126,6 +138,11 @@ export interface WorkerNotificationsResponse {
 /** `POST /api/v1/hr/worker/notifications/{id}/read` response. */
 export interface MarkNotificationReadResponse {
   read: boolean;
+}
+
+/** `POST /api/v1/hr/worker/notifications/read-all` response: how many rows turned read. */
+export interface MarkAllNotificationsReadResponse {
+  marked: number;
 }
 
 // ── Worker state (`GET /api/v1/hr/worker/me`) ────────────────────────────────
@@ -230,6 +247,11 @@ export interface WorkerStateResponse {
   /** ACTIVE only. */
   today?: WorkerToday | null;
   notifications: WorkerNotificationsSummary;
+  /**
+   * ACTIVE only: the notices not opened yet among the newest 50 `GET /hr/worker/notices` lists;
+   * null otherwise, absent from older servers.
+   */
+  unreadNotices?: number | null;
   /** ISO instant. */
   serverTime: string;
 }
@@ -277,6 +299,46 @@ export interface WorkerProfileResponse {
   /** True when the shop has asked for profile details (R8.7). */
   profileRequested: boolean;
   pairingState: PairingState;
+  /** The name/phone change waiting for an approver; null when none (absent from older servers). */
+  pendingChange?: ProfileChangeRequestResponse | null;
+}
+
+/** Backend `ProfileChangeStatus`. */
+export type ProfileChangeStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN';
+
+/** The name and phone of a profile change, asked for or in force before it. */
+export interface ProfileChangeValues {
+  name?: string | null;
+  phone?: string | null;
+}
+
+/**
+ * `ProfileChangeRequestResponse`: a worker's name/phone change waiting for (or decided by) an
+ * approver with `ADD_EDIT_EMPLOYEES`. At most one PENDING per employee; a new edit withdraws the
+ * open one and opens another with a new id.
+ */
+export interface ProfileChangeRequestResponse {
+  id: string;
+  employeeId: string;
+  /** Manager list and decisions only; null on the worker's own view. */
+  employeeCode?: string | null;
+  employeeName?: string | null;
+  requested: ProfileChangeValues;
+  /** The employee's values when the request was made or last replaced. */
+  before: ProfileChangeValues;
+  status: ProfileChangeStatus;
+  /** ISO instants. */
+  createdAt: string;
+  updatedAt?: string | null;
+  decidedAt?: string | null;
+  decidedByUserId?: string | null;
+  /** The approver's note. */
+  note?: string | null;
+}
+
+/** `POST /api/v1/hr/profile-changes/{id}/approve` and `/reject` body: ≤ 500 characters. */
+export interface DecideProfileChangeRequest {
+  note?: string | null;
 }
 
 /** `PUT /api/v1/hr/worker/profile` and `PUT /api/v1/users/me/profile` body (R8.2). */

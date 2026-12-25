@@ -55,6 +55,7 @@ export function harness(options: { unread?: CachedNotification[] } = {}) {
       unread: rows.filter((row) => !row.read).length,
     })),
     markRead: vi.fn(async () => ({ read: true })),
+    markAllRead: vi.fn(async () => ({ marked: rows.filter((row) => !row.read).length })),
     notices: vi.fn<() => Promise<WorkerNoticeResponse[]>>(async () => []),
     imageSource: vi.fn(async (photoUrl: string) => ({
       uri: `https://api.test.invalid${photoUrl}`,

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { SERVER_MESSAGES } from '@stockkart/attendance-protocol';
+import { PHONE_REPLACED_BY_ANOTHER, SERVER_MESSAGES } from '@stockkart/attendance-protocol';
 
 import {
   HEADER_SERVER_TIME,
@@ -102,6 +102,70 @@ describe('transport.send', () => {
     expect(e.status).toBe(401);
     expect(e.message).toBe('Authentication required');
     expect(e.serverMessage).toBe('Authentication required');
+    expect(e.reason).toBeUndefined();
+  });
+
+  it('a 401 with code SIGNED_IN_ELSEWHERE carries that reason (team-app-fixes R7.2)', async () => {
+    const message = 'You signed in on another phone.';
+    const byCode = envelope(401, {
+      success: false,
+      error: message,
+      data: {
+        message,
+        status: 401,
+        code: 'SIGNED_IN_ELSEWHERE',
+        details: { reason: 'SIGNED_IN_ELSEWHERE' },
+      },
+    });
+    const byDetails = envelope(401, {
+      success: false,
+      error: message,
+      data: { message, status: 401, details: { reason: 'SIGNED_IN_ELSEWHERE' } },
+    });
+    const other = envelope(401, {
+      success: false,
+      error: 'x',
+      data: { message: 'x', status: 401, code: 'SOMETHING_ELSE' },
+    });
+    const { fetch } = fakeFetch([byCode, byDetails, other]);
+    const t = createTransport({ fetch });
+    const reasons: unknown[] = [];
+    for (let i = 0; i < 3; i++) {
+      const error = await t.send('GET', URL, {}, undefined, 1000).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(NotAuthenticated);
+      reasons.push((error as NotAuthenticated).reason);
+    }
+    expect(reasons).toEqual(['SIGNED_IN_ELSEWHERE', 'SIGNED_IN_ELSEWHERE', undefined]);
+  });
+
+  it('HR_APP_NOT_PAIRED with pairingStatus REPLACED says the phone was replaced (R7.3)', async () => {
+    const message = SERVER_MESSAGES.HR_APP_NOT_PAIRED;
+    const replaced = envelope(403, {
+      success: false,
+      error: message,
+      data: {
+        message,
+        status: 403,
+        code: 'HR_APP_NOT_PAIRED',
+        details: { pairingStatus: 'REPLACED' },
+      },
+    });
+    const { fetch } = fakeFetch([replaced, refused(403, message)]);
+    const t = createTransport({ fetch });
+    const first = (await t
+      .send('GET', URL, {}, undefined, 1000)
+      .catch((e: unknown) => e)) as ServerRefusal;
+    expect(first.notPaired).toBe(true);
+    expect(first.replaced).toBe(true);
+    expect(first.message).toBe(PHONE_REPLACED_BY_ANOTHER);
+    expect(first.serverMessage).toBe(message);
+    expect(first.details).toEqual({ pairingStatus: 'REPLACED' });
+    const second = (await t
+      .send('GET', URL, {}, undefined, 1000)
+      .catch((e: unknown) => e)) as ServerRefusal;
+    expect(second.notPaired).toBe(true);
+    expect(second.replaced).toBe(false);
+    expect(second.message).not.toBe(PHONE_REPLACED_BY_ANOTHER);
   });
 
   it('a 401 without the envelope is BAD_ANSWER, not NotAuthenticated', async () => {

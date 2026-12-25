@@ -68,7 +68,7 @@ describe('useInbox', () => {
     expect(result.current.items.find((i) => i.id === 'n3')?.read).toBe(true);
   });
 
-  it('Mark all read sends one call per unread row, then reads the list again (team-app-fixes R2.3)', async () => {
+  it('Mark all read sends one read-all call, then reads the list again (team-app-fixes R12.1)', async () => {
     const h = harness({ unread: ROWS });
     h.account.notifications.mockResolvedValue({ items: ROWS, unread: 2 });
     const { result } = renderHook(() => useInbox(h.deps, h.shell));
@@ -80,40 +80,48 @@ describe('useInbox', () => {
     });
 
     await act(() => result.current.markAllRead());
-    expect(h.account.markRead.mock.calls.map((call) => (call as unknown[])[0])).toEqual([
-      'n3',
-      'n1',
-    ]);
+    expect(h.account.markAllRead).toHaveBeenCalledTimes(1);
+    expect(h.account.markRead).not.toHaveBeenCalled();
     expect(h.account.notifications.mock.calls.length).toBe(reads + 1);
     expect(result.current.unread).toBe(0);
   });
 
-  it('Mark all read keeps a row unread when the server could not be told about it', async () => {
+  it('Mark all read turns the rows read on the phone even when the list cannot be read again', async () => {
+    const h = harness({ unread: ROWS });
+    h.account.notifications.mockResolvedValue({ items: ROWS, unread: 3 });
+    const { result } = renderHook(() => useInbox(h.deps, h.shell));
+    await waitFor(() => expect(result.current.unread).toBe(3));
+    h.account.notifications.mockRejectedValue(new NotReachable('CONNECTION'));
+
+    await act(() => result.current.markAllRead());
+    expect(h.notificationsCache.markRead).toHaveBeenCalledWith('n1');
+    expect(h.notificationsCache.markRead).toHaveBeenCalledWith('n3');
+    // The unlisted unread row the server counted is read too.
+    expect(result.current.unread).toBe(0);
+  });
+
+  it('Mark all read changes nothing when the server could not be told', async () => {
     const h = harness({ unread: ROWS });
     h.account.notifications.mockResolvedValue({ items: ROWS, unread: 2 });
     const { result } = renderHook(() => useInbox(h.deps, h.shell));
     await waitFor(() => expect(result.current.unread).toBe(2));
-    h.account.markRead.mockRejectedValueOnce(new NotReachable('CONNECTION'));
-    h.account.notifications.mockRejectedValue(new NotReachable('CONNECTION'));
+    h.account.markAllRead.mockRejectedValueOnce(new NotReachable('CONNECTION'));
 
     await act(() => result.current.markAllRead());
-    expect(h.account.markRead).toHaveBeenCalledTimes(2);
-    expect(h.notificationsCache.markRead).toHaveBeenCalledTimes(1);
-    expect(h.notificationsCache.markRead).toHaveBeenCalledWith('n1');
+    expect(h.notificationsCache.markRead).not.toHaveBeenCalled();
     expect(result.current.items.find((i) => i.id === 'n3')?.read).toBe(false);
-    expect(result.current.unread).toBe(1);
+    expect(result.current.unread).toBe(2);
   });
 
-  it('a 401 during Mark all read stops at that row and goes to the shell', async () => {
+  it('a 401 during Mark all read goes to the shell and changes nothing', async () => {
     const h = harness({ unread: ROWS });
     h.account.notifications.mockResolvedValue({ items: ROWS, unread: 2 });
     h.shell.handleError = (error: unknown) => error instanceof NotAuthenticated;
     const { result } = renderHook(() => useInbox(h.deps, h.shell));
     await waitFor(() => expect(result.current.unread).toBe(2));
-    h.account.markRead.mockRejectedValueOnce(new NotAuthenticated('expired'));
+    h.account.markAllRead.mockRejectedValueOnce(new NotAuthenticated('expired'));
 
     await act(() => result.current.markAllRead());
-    expect(h.account.markRead).toHaveBeenCalledTimes(1);
     expect(h.notificationsCache.markRead).not.toHaveBeenCalled();
     expect(result.current.unread).toBe(2);
   });

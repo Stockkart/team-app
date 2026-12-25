@@ -127,7 +127,12 @@ export type PunchResult =
   /** The server refused with a reason; `message` is shown word for word (R4.3). */
   | { kind: 'refused'; message: string; code: RefusalCode | undefined }
   /** The pairing is gone; the phone has been wiped and must show the pairing screen (R3.3). */
-  | { kind: 'unpaired'; message: string }
+  | {
+      kind: 'unpaired';
+      message: string;
+      /** The employee paired another phone (`HR_APP_NOT_PAIRED` with `REPLACED`, R7.3). */
+      replaced: boolean;
+    }
   /** The biometric check failed, was cancelled or is locked out; nothing stored or sent (R5.5). */
   | { kind: 'biometric_required'; message: string; code: BiometricSignerErrorCode }
   /**
@@ -165,7 +170,7 @@ export class PunchFlow {
   async run(context: PunchContext): Promise<PunchResult> {
     const pairing = await this.deps.pairingStore.load();
     if (pairing == null) {
-      return { kind: 'unpaired', message: new NoPairing().message };
+      return { kind: 'unpaired', message: new NoPairing().message, replaced: false };
     }
 
     // Step 0 — is the server there? Decides the one payload's `offline` flag (R6.1, R6.2).
@@ -216,12 +221,12 @@ export class PunchFlow {
       if (isServerRefusal(error)) {
         if (error.notPaired) {
           await this.deps.pairingStore.wipe();
-          return { kind: 'unpaired', message: error.message };
+          return { kind: 'unpaired', message: error.message, replaced: error.replaced };
         }
         return { kind: 'refused', message: error.message, code: error.code };
       }
       if (error instanceof NoPairing) {
-        return { kind: 'unpaired', message: error.message };
+        return { kind: 'unpaired', message: error.message, replaced: false };
       }
       if (isNotReachable(error)) {
         // The probe was wrong by the time the send ran: keep the signed punch (module comment).

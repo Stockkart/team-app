@@ -1,7 +1,10 @@
 /**
  * The Leave module (team-app-requests-notices R1): the worker's balances for the leave year, their
- * leave requests with status, **Ask for leave** with a live preview, and cancelling an own pending
- * or approved request. Everything goes through the account client
+ * leave requests with status, **Ask for leave** with a live preview, and cancelling an own request:
+ * a pending one is cancelled at once; an approved one only asks to cancel ("Cancellation
+ * requested" until an approver decides), and that ask can be withdrawn (team-app-fixes R8). A
+ * preview over the type's "max days in a row" shows the server's sentence and blocks Send like a
+ * paid type over its balance (R9.3). Everything goes through the account client
  * (`/hr/worker/leave-requests/**`), which runs My HR's self-service rules on the server; the
  * server's refusals (overlap, a finalised month, not enough balance) are shown word for word.
  *
@@ -17,7 +20,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import {
+  cancelNeedsApproval,
   isCancellable,
+  isCancelWithdrawable,
   MAX_LEAVE_TEXT_LENGTH,
   type LeaveBalance,
   type LeavePreviewResponse,
@@ -28,6 +33,7 @@ import {
 
 import { accountErrorText } from '../account/session';
 import type { ShellScreenProps } from '../app/screenProps';
+import type { ConfirmPrompt } from '../app/useAppState';
 import {
   AppText,
   CalendarSheet,
@@ -86,6 +92,7 @@ const STATUS_TEXT: Record<LeaveRequestStatus, Parameters<typeof t>[0]> = {
   APPROVED: 'leave.statusApproved',
   REJECTED: 'leave.statusRejected',
   CANCELLED: 'leave.statusCancelled',
+  CANCEL_REQUESTED: 'leave.statusCancelRequested',
 };
 
 const STATUS_TONE: Record<LeaveRequestStatus, ChipTone> = {
@@ -93,6 +100,53 @@ const STATUS_TONE: Record<LeaveRequestStatus, ChipTone> = {
   APPROVED: 'success',
   REJECTED: 'danger',
   CANCELLED: 'neutral',
+  CANCEL_REQUESTED: 'warning',
+};
+
+/** What tapping an own request does: cancel, ask to cancel, withdraw that ask, or nothing. Pure. */
+export type LeaveAction = 'cancel' | 'askCancel' | 'withdraw';
+
+export function actionFor(status: LeaveRequestStatus): LeaveAction | null {
+  if (isCancelWithdrawable(status)) {
+    return 'withdraw';
+  }
+  if (cancelNeedsApproval(status)) {
+    return 'askCancel';
+  }
+  return isCancellable(status) ? 'cancel' : null;
+}
+
+/** The confirm sheet for each action. */
+function confirmFor(step: LeaveAction): ConfirmPrompt {
+  switch (step) {
+    case 'cancel':
+      return {
+        question: t('leave.cancelQuestion'),
+        explanation: t('leave.cancelExplanation'),
+        confirmLabel: t('leave.cancelConfirm'),
+        cancelLabel: t('leave.keep'),
+      };
+    case 'askCancel':
+      return {
+        question: t('leave.askCancelQuestion'),
+        explanation: t('leave.askCancelExplanation'),
+        confirmLabel: t('leave.askCancelConfirm'),
+        cancelLabel: t('leave.keep'),
+      };
+    case 'withdraw':
+      return {
+        question: t('leave.withdrawCancelQuestion'),
+        explanation: t('leave.withdrawCancelExplanation'),
+        confirmLabel: t('leave.withdrawCancelConfirm'),
+        cancelLabel: t('leave.withdrawCancelKeep'),
+      };
+  }
+}
+
+const DONE: Record<LeaveAction, Parameters<typeof t>[0]> = {
+  cancel: 'leave.cancelled',
+  askCancel: 'leave.cancelRequested',
+  withdraw: 'leave.cancelWithdrawn',
 };
 
 /** "Mon, 12 May 2025" or "Mon, 12 May 2025 – Wed, 14 May 2025". */
@@ -191,21 +245,25 @@ function LeaveListView({
     void load();
   }, [load, reloadKey]);
 
-  const cancel = useCallback(
+  /** A tap on an own request: cancel it, ask to cancel it, or withdraw that ask (R8). */
+  const act = useCallback(
     async (request: LeaveRequestResponse) => {
-      const yes = await shell.confirm({
-        question: t('leave.cancelQuestion'),
-        explanation: t('leave.cancelExplanation'),
-        confirmLabel: t('leave.cancelConfirm'),
-        cancelLabel: t('leave.keep'),
-      });
+      const step = actionFor(request.status);
+      if (step === null) {
+        return;
+      }
+      const yes = await shell.confirm(confirmFor(step));
       if (!yes) {
         return;
       }
       setCancelling(request.id);
       try {
-        await deps.account.cancelLeave(request.id);
-        setNotice(t('leave.cancelled'));
+        if (step === 'withdraw') {
+          await deps.account.withdrawLeaveCancel(request.id);
+        } else {
+          await deps.account.cancelLeave(request.id);
+        }
+        setNotice(t(DONE[step]));
         await load();
       } catch (e) {
         if (!shell.handleError(e) && live.current) {
@@ -288,8 +346,9 @@ function LeaveListView({
       {requests.length > 0 ? (
         <ListCard testID="leave-requests">
           {requests.map((r, i) => {
-            const canCancel = isCancellable(r.status);
-            const note = r.decisionNote ? t('leave.managerNote', { note: r.decisionNote }) : null;
+            const step = actionFor(r.status);
+            const managerNote = r.cancelDecisionNote ?? r.decisionNote;
+            const note = managerNote ? t('leave.managerNote', { note: managerNote }) : null;
             return (
               <ListRow
                 key={r.id}
@@ -304,7 +363,7 @@ function LeaveListView({
                   .filter(Boolean)
                   .join(' · ')}
                 trailing={<Chip label={t(STATUS_TEXT[r.status])} tone={STATUS_TONE[r.status]} />}
-                onPress={canCancel ? () => void cancel(r) : undefined}
+                onPress={step ? () => void act(r) : undefined}
                 loading={cancelling === r.id}
                 disabled={cancelling != null}
                 last={i === requests.length - 1}
@@ -395,7 +454,9 @@ function AskLeaveView({ deps, shell, now, onBack, onSent }: AskLeaveViewProps) {
   }, [deps.account, shell, typeId, from, to, half]);
 
   const chosen = types?.find((x) => x.leaveTypeId === typeId);
-  const over = Boolean(preview?.paid && preview.exceedsBalance);
+  // Refused by the server either way: over the paid balance, or over "max days in a row" (R9.3).
+  const tooLong = Boolean(preview?.blocked);
+  const over = tooLong || Boolean(preview?.paid && preview.exceedsBalance);
 
   const send = useCallback(async () => {
     if (busy) {
@@ -436,6 +497,13 @@ function AskLeaveView({ deps, shell, now, onBack, onSent }: AskLeaveViewProps) {
   if (preview) {
     if (preview.days === 0) {
       previewText = t('leave.previewNoDays');
+    } else if (tooLong) {
+      previewText =
+        preview.blockedMessage ??
+        t('leave.previewTooLong', {
+          type: chosen?.leaveTypeName ?? '',
+          days: String(preview.maxConsecutiveDays ?? ''),
+        });
     } else if (over) {
       previewText = t('leave.previewOver', {
         type: chosen?.leaveTypeName ?? '',

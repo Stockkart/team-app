@@ -6,7 +6,7 @@
  *
  * | Error                                   | Meaning                                                            | Text shown                  |
  * | --------------------------------------- | ------------------------------------------------------------------ | --------------------------- |
- * | `ServerRefusal` with `HR_APP_NOT_PAIRED` | the server unpaired or replaced this phone (R3.2)                 | the server's text (+ R7.10) |
+ * | `ServerRefusal` with `HR_APP_NOT_PAIRED` | the server unpaired or replaced this phone (R3.2)                 | the server's text (+ R7.10); the replaced line for `REPLACED` |
  * | `BiometricSignerError` `KEY_INVALIDATED` | the phone's biometric enrolment changed, the punch key is dead     | `KEY_INVALIDATED` (design)  |
  * | `BiometricSignerError` `NO_KEYS`, `NoPairing` | the keys or the record are gone (data cleared, R5.9)         | `PHONE_REPLACED` wording    |
  *

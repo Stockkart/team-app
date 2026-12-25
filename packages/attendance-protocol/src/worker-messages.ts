@@ -14,6 +14,9 @@
  * the code into the phone step in `signup` mode with the same ID token. The mirror exists so
  * `inferAccountErrorCode` matches the code, not a sentence, and so both sides test the exact text.
  *
+ * `SIGNED_IN_ELSEWHERE` (4011, 401) is mirrored the same way: the 401 a Stockkart Team session gets
+ * after the account signed in on another phone.
+ *
  * Source of truth: `core/common/.../constants/ErrorCode.java`. Change it there first, then here.
  * The HR-module codes 8022–8034 live in `messages.ts`.
  */
@@ -81,6 +84,17 @@ export const OAUTH_ACCOUNT_NOT_FOUND_CODE = 4004;
  */
 export const OAUTH_ACCOUNT_NOT_FOUND =
   'No account found for this Google account. Please sign up first.';
+
+/** `ErrorCode.SIGNED_IN_ELSEWHERE`'s name and number (user range). */
+export const SIGNED_IN_ELSEWHERE_CODE = 'SIGNED_IN_ELSEWHERE';
+export const SIGNED_IN_ELSEWHERE_CODE_NUMBER = 4011;
+
+/**
+ * `SIGNED_IN_ELSEWHERE` (4011, HTTP 401): the session ended because the account signed in to
+ * Stockkart Team on another phone. The body carries `data.code` and `data.details.reason` with the
+ * name; every other 401 has neither.
+ */
+export const SIGNED_IN_ELSEWHERE = 'You signed in on another phone.';
 
 /** `HR_MATCH_LINKED_ELSEWHERE` with the employee code filled in: "EMP-014 is already linked to another login". */
 export function matchLinkedElsewhereMessage(employeeCode: string): string {

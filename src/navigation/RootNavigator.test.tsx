@@ -437,6 +437,19 @@ describe('RootNavigator (worker-app task 13.4)', () => {
     expect(await h.authStore.pairingOwnerUserId()).toBe('u1');
   });
 
+  it('a 401 because the account signed in on another phone says so on Sign in (team-app-fixes R7.2)', async () => {
+    await signedIn(h);
+    h.workerState.mockRejectedValueOnce(
+      new NotAuthenticated('You signed in on another phone.', 'SIGNED_IN_ELSEWHERE'),
+    );
+    renderNavigator(h.deps);
+    await waitForRoute('SignIn');
+    expect(within(focused()).getByTestId('sign-in-session-ended').textContent).toContain(
+      'You signed in on another phone.',
+    );
+    expect(await h.authStore.accessToken()).toBeNull();
+  });
+
   describe('an account without a phone (R1.10, R1.11, R6.8; DD20)', () => {
     const NO_PHONE_ACCOUNT = { ...ACCOUNT, phone: undefined };
 

@@ -174,6 +174,17 @@ export const UNPAIR_NEEDS_NETWORK =
 /** R2.10: shown by the old phone after it was replaced. */
 export const PHONE_REPLACED = 'This phone is no longer paired';
 
+/**
+ * Shown by the old phone when `HR_APP_NOT_PAIRED` says `details.pairingStatus = "REPLACED"`: the
+ * employee paired another phone.
+ */
+export const PHONE_REPLACED_BY_ANOTHER = 'This phone was replaced by another phone.';
+
+/** `HR_APP_NOT_PAIRED`'s `data.details` when the pairing was replaced by another phone's. */
+export interface NotPairedDetails {
+  pairingStatus?: 'REPLACED' | (string & {}) | null;
+}
+
 /** R1.4: the server refused because the shop switch is off (first sentence, as the app's own text). */
 export const SHOP_SWITCH_OFF = 'Your shop has not turned on the Attendance app';
 

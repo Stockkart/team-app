@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react
 import { useEffect } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { KEY_INVALIDATED } from '@stockkart/attendance-protocol';
+import { KEY_INVALIDATED, PHONE_REPLACED_BY_ANOTHER } from '@stockkart/attendance-protocol';
 
 import { renderThemed } from '../../test-support/render';
 import type { AppDeps } from '../app/deps';
@@ -35,7 +35,11 @@ vi.mock('./PunchScreen', () => ({
     return (
       <div data-testid="punch-screen" data-enabled={String(enabled)}>
         {enabled ? null : <button data-testid="attendance-code" onClick={onHaveCode} />}
-        <button data-testid="punch-screen-unpaired" onClick={onUnpaired} />
+        <button data-testid="punch-screen-unpaired" onClick={() => onUnpaired()} />
+        <button
+          data-testid="punch-screen-replaced"
+          onClick={() => onUnpaired(PHONE_REPLACED_BY_ANOTHER)}
+        />
         <button
           data-testid="punch-screen-key-invalidated"
           onClick={() => onSignerError?.('KEY_INVALIDATED', KEY_INVALIDATED)}
@@ -206,6 +210,17 @@ describe('AttendanceModule (R7.1, R7.2, R7.8)', () => {
     expect(h.authStore.clearForLogout).not.toHaveBeenCalled();
     expect(h.authStore.clearSession).not.toHaveBeenCalled();
     expect(h.account.logout).not.toHaveBeenCalled();
+  });
+
+  it('a phone replaced by another one says so above the card (team-app-fixes R7.3)', async () => {
+    const h = harness(PAIRING);
+    renderModule(h);
+    await screen.findByTestId('attendance-enabled');
+    fireEvent.click(screen.getByTestId('punch-screen-replaced'));
+    expect((await screen.findByTestId('attendance-ended')).textContent).toBe(
+      'This phone was replaced by another phone.',
+    );
+    expect(screen.getByTestId('attendance-code')).toBeTruthy();
   });
 
   it('an invalidated key wipes the pairing and shows why above the card', async () => {

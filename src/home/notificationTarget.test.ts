@@ -18,10 +18,18 @@ describe('notificationTarget', () => {
     expect(notificationTarget('ATTENDANCE_REQUEST_REJECTED')).toBe('MARK_REQUEST');
     expect(notificationTarget('PAYSLIP_READY')).toBe('PAY');
     expect(notificationTarget('SALARY_PAID')).toBe('PAY');
+    expect(notificationTarget('LEAVE_CANCEL_APPROVED')).toBe('LEAVE');
+    expect(notificationTarget('LEAVE_CANCEL_KEPT')).toBe('LEAVE');
+    expect(notificationTarget('PROFILE_CHANGE_APPROVED')).toBe('PROFILE');
+    expect(notificationTarget('PROFILE_CHANGE_REJECTED')).toBe('PROFILE');
+    expect(notificationTarget('DEVICE_REPLACED')).toBe('ATTENDANCE');
   });
 
   it('is null for a join decision, a type this version does not know, or none', () => {
     expect(notificationTarget('JOIN_REQUEST_APPROVED')).toBeNull();
+    // Rows for approvers: the Team app has no approver screens.
+    expect(notificationTarget('LEAVE_CANCEL_REQUESTED')).toBeNull();
+    expect(notificationTarget('PROFILE_CHANGE_REQUESTED')).toBeNull();
     expect(notificationTarget('SOMETHING_NEW')).toBeNull();
     expect(notificationTarget('toString')).toBeNull();
     expect(notificationTarget(undefined)).toBeNull();

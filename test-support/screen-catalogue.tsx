@@ -250,14 +250,17 @@ function accountDeps(overrides: Record<string, unknown> = {}): AppDeps {
   } as unknown as AppDeps;
 }
 
-function signIn(sessionEnded: boolean): ScreenCase {
+function signIn(sessionEnded: boolean, signedInElsewhere = false): ScreenCase {
   return {
-    name: `SignIn${sessionEnded ? ' · session ended' : ''}`,
+    name: `SignIn${sessionEnded ? ' · session ended' : ''}${
+      signedInElsewhere ? ' · signed in elsewhere' : ''
+    }`,
     element: () => (
       <SignInScreen
         deps={accountDeps()}
         shell={shellActions()}
         sessionEnded={sessionEnded}
+        signedInElsewhere={signedInElsewhere}
         onCreateAccount={vi.fn()}
         onGoogleNeedsSignup={vi.fn()}
       />
@@ -973,29 +976,49 @@ function profile(server: Partial<WorkerProfileResponse>, label: string): ScreenC
   };
 }
 
-const editDetails: ScreenCase = {
-  name: 'EditDetails',
-  element: () => (
-    <EditDetailsScreen
-      deps={accountDeps({
-        account: {
-          updateProfile: vi.fn(),
-          uploadPhoto: vi.fn(),
-          deletePhoto: vi.fn(),
-          imageSource: vi.fn(async (photoUrl: string) => ({
-            uri: `https://api.test.invalid${photoUrl}`,
-            headers: { Authorization: 'Bearer tok' },
-          })),
-        },
-      })}
-      shell={shellActions()}
-      profile={ACCOUNT}
-      onDone={vi.fn()}
-    />
-  ),
-  ready: () => screen.findByTestId('screen-edit-details'),
-  primaryButtons: 1,
-};
+function editDetails(pending: boolean): ScreenCase {
+  return {
+    name: pending ? 'EditDetails · waiting for approval' : 'EditDetails',
+    element: () => (
+      <EditDetailsScreen
+        deps={accountDeps({
+          account: {
+            profile: vi.fn(async () => ({
+              name: ACCOUNT.name,
+              phone: ACCOUNT.phone,
+              email: ACCOUNT.email,
+              profileRequested: false,
+              pairingState: 'PAIRED',
+              pendingChange: pending
+                ? {
+                    id: 'pc1',
+                    employeeId: 'e1',
+                    requested: { name: 'Priya S', phone: '9876543211' },
+                    before: { name: ACCOUNT.name, phone: ACCOUNT.phone },
+                    status: 'PENDING',
+                    createdAt: '2026-12-08T05:30:00Z',
+                  }
+                : null,
+            })),
+            withdrawProfileChange: vi.fn(),
+            updateProfile: vi.fn(),
+            uploadPhoto: vi.fn(),
+            deletePhoto: vi.fn(),
+            imageSource: vi.fn(async (photoUrl: string) => ({
+              uri: `https://api.test.invalid${photoUrl}`,
+              headers: { Authorization: 'Bearer tok' },
+            })),
+          },
+        })}
+        shell={shellActions()}
+        profile={ACCOUNT}
+        onDone={vi.fn()}
+      />
+    ),
+    ready: () => screen.findByTestId(pending ? 'edit-details-pending' : 'screen-edit-details'),
+    primaryButtons: 1,
+  };
+}
 
 const completeProfile: ScreenCase = {
   name: 'CompleteProfile',
@@ -1009,6 +1032,7 @@ const completeProfile: ScreenCase = {
 export const SCREEN_CASES: readonly ScreenCase[] = [
   signIn(false),
   signIn(true),
+  signIn(true, true),
   createAccount,
   phoneAndPhoto,
   phoneAndPhotoUpdate,
@@ -1040,6 +1064,7 @@ export const SCREEN_CASES: readonly ScreenCase[] = [
   payQuery,
   profile({}, 'paired'),
   profile({ profileRequested: true }, 'details requested'),
-  editDetails,
+  editDetails(false),
+  editDetails(true),
   completeProfile,
 ];

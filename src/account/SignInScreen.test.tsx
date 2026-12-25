@@ -167,6 +167,14 @@ describe('SignInScreen (R1.1, R1.6, R9.3)', () => {
     expect(screen.getByText(STRINGS_EN['signIn.sessionEnded'])).toBeTruthy();
   });
 
+  it('signed in on another phone: that line instead of the generic one (team-app-fixes R7.2)', () => {
+    harness({ sessionEnded: true, signedInElsewhere: true });
+    expect(screen.getByTestId('sign-in-session-ended').textContent).toContain(
+      STRINGS_EN['signIn.signedInElsewhere'],
+    );
+    expect(screen.queryByText(STRINGS_EN['signIn.sessionEnded'])).toBeNull();
+  });
+
   it.each(SCHEMES)(
     'in %s: the app mark (brand disc, accent dot), the session-ended line as a warning card, a pill primary button, an outlined Google button, links in brand (R12.14, R12.15)',
     (scheme) => {

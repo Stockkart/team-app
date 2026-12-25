@@ -28,8 +28,9 @@
  *
  * The band's bell (team-app-fixes R2) opens the Notifications list and carries a red badge with
  * the unread count (`useInbox`, the same rows as the banners); the Notices tile carries the unread
- * notices (`deps.unreadNotices`, R3). Both are refreshed each time Home is shown again, which is
- * also when the Notifications list or Notices closes (R2.4).
+ * notices (`deps.unreadNotices`, R3; set from the state's `unreadNotices`, R12.1). Both are
+ * refreshed each time Home is shown again, which is also when the Notifications list or Notices
+ * closes (R2.4).
  *
  * The screen imports no Expo module and no navigator: `deps` and `shell` come as props. The
  * status-bar inset is read here (`useSafeAreaInsets`) and handed to the band, which sits above
@@ -118,6 +119,8 @@ export function WorkerHomeScreen({
   const inbox = useInbox(deps, shell);
   const unreadNotices = useUnreadNotices(deps, shell, {
     enabled: !offline && state.modules.includes('NOTICES'),
+    fromState: state.unreadNotices,
+    answeredAt: state.serverTime,
   });
 
   // Shown again (back from a module or the Notifications list): fresh counts (R2.4, R3.3). The
@@ -292,19 +295,33 @@ interface UnreadNoticesView {
 
 /**
  * The Notices tile's count (R3.1): what `deps.unreadNotices` holds (the Notices screen lowers it
- * the moment a notice is opened), read from the server on mount and by `refresh()`.
+ * the moment a notice is opened). The count comes with each `GET /hr/worker/me` answer
+ * (`unreadNotices`, R12.1), which Home re-reads on focus; a server too old to send it is asked
+ * for the notices list on mount and by `refresh()` instead.
  */
 function useUnreadNotices(
   deps: WorkerHomeScreenProps['deps'],
   shell: WorkerHomeScreenProps['shell'],
-  { enabled }: { enabled: boolean },
+  {
+    enabled,
+    fromState,
+    answeredAt,
+  }: { enabled: boolean; fromState: number | undefined; answeredAt: string | undefined },
 ): UnreadNoticesView {
   const store = deps.unreadNotices;
   const [count, setCount] = useState<number | null>(() => store.get());
   useEffect(() => store.subscribe(setCount), [store]);
 
+  const counted = typeof fromState === 'number';
+  // Each new answer sets the count; the Notices screen may lower it in between.
+  useEffect(() => {
+    if (typeof fromState === 'number') {
+      store.set(fromState);
+    }
+  }, [fromState, answeredAt, store]);
+
   const refresh = useCallback(async (): Promise<void> => {
-    if (!enabled) {
+    if (!enabled || counted) {
       return;
     }
     try {
@@ -313,7 +330,7 @@ function useUnreadNotices(
       // A 401 goes to the shell; otherwise the badge keeps the last count.
       shell.handleError(error);
     }
-  }, [deps.account, enabled, shell, store]);
+  }, [counted, deps.account, enabled, shell, store]);
 
   useEffect(() => {
     void refresh();

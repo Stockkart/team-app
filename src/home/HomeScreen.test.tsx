@@ -404,6 +404,16 @@ describe('WorkerHomeScreen (R6.4–R6.7)', () => {
     expect(screen.queryByTestId('home-module-notices-badge')).toBeNull();
   });
 
+  it('takes the Notices count from the state when the server sends it, without the list (R12.1)', async () => {
+    const h = harness();
+    renderHome(h, {
+      state: { ...ACTIVE, modules: ['ATTENDANCE', 'NOTICES'], unreadNotices: 3 },
+    });
+    expect((await screen.findByTestId('home-module-notices-badge')).textContent).toBe('3');
+    refocus();
+    expect(h.account.notices).not.toHaveBeenCalled();
+  });
+
   it('does not read notices when the shop has no Notices module, or offline', async () => {
     const h = harness();
     renderHome(h);

@@ -4,8 +4,9 @@
  * (`deps.payslipCache`) so they open at once and are then refreshed (team-app-fixes R4.2).
  *
  * - **Home of My pay**: the month under review with "Something wrong?" (A6), the days so far this
- *   salary month (A5, no amounts), the payslips (A2), the salary and its split, PF / ESI /
- *   professional tax with the UAN and ESI number and links to the EPFO and ESIC sites (A4, D8),
+ *   salary month (A5, no amounts; a count with dates behind it, absent, leave, half day or not
+ *   marked, opens a sheet listing them, team-app-fixes R11), the payslips (A2), the salary and
+ *   its split, PF / ESI / professional tax with the UAN and ESI number and links to the EPFO and ESIC sites (A4, D8),
  *   and the advance (A4).
  * - **A payslip**: every line of the PDF: period, days, earnings, deductions, what the shop pays
  *   on top, net pay, payment, the advance left, UAN and ESI number; and "Share PDF" (downloaded
@@ -17,12 +18,14 @@
  * several views; the top bar's back arrow returns to My pay's home.
  */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 
 import {
   PAY_QUERY_MAX_NOTE,
   type WorkerAdvanceRow,
   type WorkerDayCounts,
+  type WorkerLeaveDate,
+  type WorkerMonthDates,
   type WorkerPayResponse,
   type WorkerPayslipResponse,
   type WorkerPayslipSummary,
@@ -33,6 +36,7 @@ import { accountErrorText } from '../account/session';
 import type { ShellScreenProps } from '../app/screenProps';
 import {
   AppText,
+  BottomSheet,
   CalendarSheet,
   Chip,
   EmptyState,
@@ -71,24 +75,61 @@ export function payRange(from: string, to: string): string {
   return from === to ? displayDate(from) : `${displayDate(from)} – ${displayDate(to)}`;
 }
 
-/** The day rows of a month: present always, the rest only when not zero. Pure. */
-export function dayRows(d: WorkerDayCounts): { label: string; value: string }[] {
-  const rows: { label: string; value: string }[] = [
-    { label: t('pay.dayPresent'), value: dayCount(d.present) },
+/** One date behind a count: the day, and for leave what kind it was. */
+export interface DayDate {
+  date: string;
+  line?: string;
+}
+
+/** A row of the month's days; `dates` when the server listed the days behind the count. */
+export interface DayRow {
+  /** The count's name in `WorkerDayCounts`. */
+  id: keyof WorkerDayCounts;
+  label: string;
+  value: string;
+  dates?: DayDate[];
+}
+
+/** "Casual · Paid", "Unpaid leave · Unpaid · Half day". Pure. */
+export function leaveDateLine(leave: WorkerLeaveDate): string {
+  const type = leave.typeName ?? t('pay.dateLeaveTypeGone');
+  if (leave.paid) {
+    return leave.half ? t('pay.dateLeavePaidHalf', { type }) : t('pay.dateLeavePaid', { type });
+  }
+  return leave.half ? t('pay.dateLeaveUnpaidHalf', { type }) : t('pay.dateLeaveUnpaid', { type });
+}
+
+/**
+ * The day rows of a month: present always, the rest only when not zero. With the month's `dates`
+ * (My pay, R11) the half-day, leave, absent and not-marked rows carry the dates behind them. Pure.
+ */
+export function dayRows(d: WorkerDayCounts, dates?: WorkerMonthDates | null): DayRow[] {
+  const rows: DayRow[] = [
+    { id: 'present', label: t('pay.dayPresent'), value: dayCount(d.present) },
   ];
-  const optional: [number | null | undefined, string][] = [
-    [d.halfDays, t('pay.dayHalf')],
-    [d.paidLeave, t('pay.dayPaidLeave')],
-    [d.unpaidLeave, t('pay.dayUnpaidLeave')],
-    [d.absent, t('pay.dayAbsent')],
-    [d.weekOff, t('pay.dayWeekOff')],
-    [d.holiday, t('pay.dayHoliday')],
-    [d.offDayWorked, t('pay.dayOffWorked')],
-    [d.unmarked, t('pay.dayUnmarked')],
+  const plain = (list: readonly string[] | undefined) => list?.map((date) => ({ date }));
+  const leave = (paid: boolean) =>
+    dates?.leave
+      .filter((l) => l.paid === paid)
+      .map((l) => ({ date: l.date, line: leaveDateLine(l) }));
+  const optional: [keyof WorkerDayCounts, string, DayDate[] | undefined][] = [
+    ['halfDays', t('pay.dayHalf'), plain(dates?.halfDay)],
+    ['paidLeave', t('pay.dayPaidLeave'), leave(true)],
+    ['unpaidLeave', t('pay.dayUnpaidLeave'), leave(false)],
+    ['absent', t('pay.dayAbsent'), plain(dates?.absent)],
+    ['weekOff', t('pay.dayWeekOff'), undefined],
+    ['holiday', t('pay.dayHoliday'), undefined],
+    ['offDayWorked', t('pay.dayOffWorked'), undefined],
+    ['unmarked', t('pay.dayUnmarked'), plain(dates?.unmarked)],
   ];
-  for (const [n, label] of optional) {
+  for (const [id, label, list] of optional) {
+    const n = d[id];
     if (n) {
-      rows.push({ label, value: dayCount(n) });
+      const row: DayRow = { id, label, value: dayCount(n) };
+      if (list && list.length > 0) {
+        row.dates = list;
+      }
+      rows.push(row);
     }
   }
   return rows;
@@ -119,6 +160,8 @@ export function PayModule({ deps, shell, onBack }: PayModuleProps) {
   const [slips, setSlips] = useState<WorkerPayslipSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
+  /** The count whose dates the sheet lists; null when it is closed. */
+  const [datesOf, setDatesOf] = useState<DayRow | null>(null);
   const live = useRef(true);
   useEffect(
     () => () => {
@@ -246,12 +289,14 @@ export function PayModule({ deps, shell, onBack }: PayModuleProps) {
           </AppText>
           {pay.month.days ? (
             <ListCard testID="pay-month-days">
-              {dayRows(pay.month.days).map((r, i, all) => (
+              {dayRows(pay.month.days, pay.month.dates).map((r, i, all) => (
                 <ListRow
-                  key={r.label}
+                  key={r.id}
                   label={r.label}
                   trailing={<AppText variant="body">{r.value}</AppText>}
+                  onPress={r.dates ? () => setDatesOf(r) : undefined}
                   last={i === all.length - 1}
+                  testID={`pay-day-${r.id}`}
                 />
               ))}
             </ListCard>
@@ -375,7 +420,50 @@ export function PayModule({ deps, shell, onBack }: PayModuleProps) {
           </ListCard>
         </Section>
       ) : null}
+      <DatesSheet row={datesOf} onClose={() => setDatesOf(null)} />
     </Screen>
+  );
+}
+
+// ---- the dates behind a count -------------------------------------------------------------------
+
+interface DatesSheetProps {
+  /** The count whose dates are listed; the sheet is closed while null. */
+  row: DayRow | null;
+  onClose: () => void;
+}
+
+/** A bottom sheet with the count's name and its dates, one row each, and Close (R11.2). */
+function DatesSheet({ row, onClose }: DatesSheetProps) {
+  const { tokens } = useTheme();
+  const dates = row?.dates ?? [];
+  return (
+    <BottomSheet
+      visible={row !== null}
+      closeLabel={t('pay.datesClose')}
+      onClose={onClose}
+      testID="pay-dates-sheet"
+    >
+      <AppText variant="heading" accessibilityRole="header">
+        {row?.label ?? ''}
+      </AppText>
+      <ScrollView style={{ marginTop: tokens.space.md }}>
+        <ListCard testID="pay-dates-list">
+          {dates.map((d, i) => (
+            <ListRow
+              key={`${d.date}-${i}`}
+              label={displayDate(d.date)}
+              line={d.line}
+              last={i === dates.length - 1}
+              testID={`pay-date-${d.date}`}
+            />
+          ))}
+        </ListCard>
+      </ScrollView>
+      <View style={{ marginTop: tokens.space.md }}>
+        <SecondaryButton label={t('pay.datesClose')} onPress={onClose} testID="pay-dates-close" />
+      </View>
+    </BottomSheet>
   );
 }
 

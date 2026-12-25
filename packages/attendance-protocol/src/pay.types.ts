@@ -43,6 +43,28 @@ export interface WorkerDayCounts {
   basisDays?: number | null;
 }
 
+/** One leave date behind My pay's leave counts. */
+export interface WorkerLeaveDate {
+  /** yyyy-MM-dd. */
+  date: string;
+  /** null when the leave type no longer exists. */
+  typeName?: string | null;
+  paid: boolean;
+  half: boolean;
+}
+
+/**
+ * `WorkerPayResponse.month.dates`: the dates behind the month's counts, each list in date order.
+ * A half-day leave whose other half is absent (or unmarked) is in `leave` and in `absent` (or
+ * `unmarked`). Days after today are never unmarked.
+ */
+export interface WorkerMonthDates {
+  absent: string[];
+  leave: WorkerLeaveDate[];
+  halfDay: string[];
+  unmarked: string[];
+}
+
 /** One earning or deduction line with the label the payslip prints. */
 export interface WorkerPayItem {
   kind: string;
@@ -140,6 +162,8 @@ export interface WorkerPayResponse {
     toDate: string;
     /** null = not employed in it. */
     days?: WorkerDayCounts | null;
+    /** The dates behind `days`; null only when `days` is null (absent from older servers). */
+    dates?: WorkerMonthDates | null;
   } | null;
   /** Last salary month while it is closed and not finalised; null otherwise. */
   review?: {

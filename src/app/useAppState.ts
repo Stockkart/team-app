@@ -35,7 +35,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { WorkerStateResponse } from '@stockkart/attendance-protocol';
 
 import type { AccountClient } from '../api/accountClient';
-import { isNotAuthenticated, isNotReachable } from '../api/transport';
+import { isNotAuthenticated, isNotReachable, type NotAuthenticated } from '../api/transport';
 import type { AccountProfile, AuthStore } from '../state/authStore';
 import type { PairingRecord } from '../state/pairingStore';
 import { resolve, type AppRoute, type ServerAnswer, type StoredRecord } from './AppStateMachine';
@@ -222,7 +222,7 @@ export function useAppState(deps: AppStateDeps): UseAppState {
       if (!isNotAuthenticated(error)) {
         return false;
       }
-      void resolveOnce({ kind: 'not_authenticated' });
+      void resolveOnce(notAuthenticated(error));
       return true;
     },
     [resolveOnce],
@@ -262,11 +262,18 @@ async function readState(d: AppStateDeps): Promise<ServerAnswer> {
     return { kind: 'state', state: await d.account.workerState() };
   } catch (error) {
     if (isNotAuthenticated(error)) {
-      return { kind: 'not_authenticated' };
+      return notAuthenticated(error);
     }
     if (!isNotReachable(error)) {
       d.onError?.('worker state', error);
     }
     return { kind: 'not_reachable' };
   }
+}
+
+/** A 401 as a {@link ServerAnswer}, with the server's reason when it gave one (R7.2). */
+function notAuthenticated(error: NotAuthenticated): ServerAnswer {
+  return error.reason
+    ? { kind: 'not_authenticated', reason: error.reason }
+    : { kind: 'not_authenticated' };
 }

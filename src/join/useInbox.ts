@@ -7,9 +7,9 @@
  * - `sync()` fetches `GET /hr/worker/notifications` with the token and replaces the cache (the
  *   server is the one source of truth; the cache only bridges launches and no-network moments).
  * - `markRead(id)` mirrors a tap to the server and the cache so the row turns read at once.
- * - `markAllRead()` marks every unread row read, one call per row (there is no "read all"
- *   endpoint yet); a row the server could not be told about stays unread. Then it syncs, so
- *   unread rows beyond the server's first 20 show up.
+ * - `markAllRead()` sends `POST /hr/worker/notifications/read-all` (one call, every unread row of
+ *   the account, R12.1) and turns the rows read on the phone; when the server could not be told,
+ *   nothing changes. Then it syncs, so the server's count is the truth again.
  * - `unread` is the unread rows on the phone plus any the server counted but did not list.
  * - `loaded` turns true once the server answered (or failed to) or the cache had rows, so a
  *   screen shows placeholders until then and the empty line only after.
@@ -32,7 +32,7 @@ import {
 } from '../state/NotificationsCache';
 
 export interface InboxDeps {
-  account: Pick<AccountClient, 'notifications' | 'markRead'>;
+  account: Pick<AccountClient, 'notifications' | 'markRead' | 'markAllRead'>;
   notificationsCache: Pick<NotificationsCache, 'list' | 'replaceAll' | 'markRead'>;
   foreground?: ForegroundSource;
 }
@@ -48,7 +48,7 @@ export interface Inbox {
   sync(): Promise<void>;
   /** Marks one notification read on the server and in the cache. Never rejects. */
   markRead(id: string): Promise<void>;
-  /** Marks every unread notification read, one call each, then syncs. Never rejects. */
+  /** Marks every unread notification read in one call, then syncs. Never rejects. */
   markAllRead(): Promise<void>;
 }
 
@@ -135,19 +135,24 @@ export function useInbox(deps: InboxDeps, shell: Pick<ShellActions, 'handleError
   );
 
   const markAllRead = useCallback(async (): Promise<void> => {
-    const ids = itemsRef.current.filter((item) => !item.read).map((item) => item.id);
-    for (const id of ids) {
-      const told = await tellServer(id);
-      if (told === 'ended') {
+    try {
+      await depsRef.current.account.markAllRead();
+    } catch (error) {
+      if (shellRef.current.handleError(error)) {
         return;
       }
-      // A row the server was not told about stays unread, so the list never claims more.
-      if (told === 'told') {
-        await markLocally(id);
-      }
+      // Not reachable: the rows stay unread, so the list never claims more than the server knows.
+      return;
+    }
+    const ids = itemsRef.current.filter((item) => !item.read).map((item) => item.id);
+    for (const id of ids) {
+      await markLocally(id);
+    }
+    if (live.current) {
+      setUnlisted(0);
     }
     await sync();
-  }, [markLocally, sync, tellServer]);
+  }, [markLocally, sync]);
 
   // Mount: draw the cache first (instant), then the server's list.
   useEffect(() => {

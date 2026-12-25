@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi, type Mock } from 'vitest';
 import {
   BIOMETRIC_REQUIRED,
   KEY_INVALIDATED,
+  PHONE_REPLACED_BY_ANOTHER,
   SAVED_OFFLINE,
   flagSentence,
 } from '@stockkart/attendance-protocol';
@@ -192,7 +193,7 @@ interface Harness {
   capability: Mock<() => Promise<SignerCapability>>;
   sync: FakeSync;
   onHaveCode: Mock<() => void>;
-  onUnpaired: Mock<() => void>;
+  onUnpaired: Mock<(message?: string) => void>;
   onSignerError: Mock<(code: BiometricSignerErrorCode, message: string) => void>;
 }
 
@@ -240,7 +241,7 @@ function harness(
     capability: cap,
     sync,
     onHaveCode: vi.fn<() => void>(),
-    onUnpaired: vi.fn<() => void>(),
+    onUnpaired: vi.fn<(message?: string) => void>(),
     onSignerError: vi.fn<(code: BiometricSignerErrorCode, message: string) => void>(),
   };
 }
@@ -454,13 +455,41 @@ describe('PunchScreen, enabled (R7.6, R7.10–R7.13)', () => {
   it('HR_APP_NOT_PAIRED from a punch hands over (PunchFlow already wiped)', async () => {
     const h = harness(
       [ME],
-      [{ kind: 'unpaired', message: 'This phone is no longer paired. Ask your manager.' }],
+      [
+        {
+          kind: 'unpaired',
+          message: 'This phone is no longer paired. Ask your manager.',
+          replaced: false,
+        },
+      ],
     );
     renderPunch(h);
     fireEvent.click(await screen.findByRole('button', { name: CHECK_IN }));
     await waitFor(() => expect(h.onUnpaired).toHaveBeenCalledTimes(1));
+    expect(h.onUnpaired).toHaveBeenCalledWith(undefined);
     expect(h.wipe).not.toHaveBeenCalled();
     expectNoHaptics();
+  });
+
+  it('a phone replaced by another one hands over with the replaced line (team-app-fixes R7.3)', async () => {
+    const h = harness(
+      [ME],
+      [{ kind: 'unpaired', message: PHONE_REPLACED_BY_ANOTHER, replaced: true }],
+    );
+    renderPunch(h);
+    fireEvent.click(await screen.findByRole('button', { name: CHECK_IN }));
+    await waitFor(() => expect(h.onUnpaired).toHaveBeenCalledWith(PHONE_REPLACED_BY_ANOTHER));
+  });
+
+  it('HR_APP_NOT_PAIRED with REPLACED from /me wipes and hands over with the replaced line', async () => {
+    const h = harness([
+      new ServerRefusal(403, 'This phone is no longer paired. Ask your manager.', undefined, {
+        pairingStatus: 'REPLACED',
+      }),
+    ]);
+    renderPunch(h);
+    await waitFor(() => expect(h.onUnpaired).toHaveBeenCalledWith(PHONE_REPLACED_BY_ANOTHER));
+    expect(h.wipe).toHaveBeenCalledTimes(1);
   });
 
   it('HR_APP_NOT_PAIRED from /me wipes the phone and hands over', async () => {

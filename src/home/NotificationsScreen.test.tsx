@@ -103,7 +103,7 @@ describe('NotificationsScreen', () => {
     await waitFor(() => expect(h.shell.refresh).toHaveBeenCalledTimes(1));
   });
 
-  it('Mark all read marks every unread row, one call each, and then goes away (R2.3)', async () => {
+  it('Mark all read marks every unread row in one call, and then goes away (R2.3, R12.1)', async () => {
     const h = harness({ unread: ROWS });
     serverSends(h, ROWS);
     renderList(h);
@@ -113,9 +113,8 @@ describe('NotificationsScreen', () => {
       ROWS.map((r) => ({ ...r, read: true })),
     );
     fireEvent.click(button);
-    await waitFor(() => expect(h.account.markRead).toHaveBeenCalledTimes(2));
-    expect(h.account.markRead).toHaveBeenCalledWith('n1');
-    expect(h.account.markRead).toHaveBeenCalledWith('n2');
+    await waitFor(() => expect(h.account.markAllRead).toHaveBeenCalledTimes(1));
+    expect(h.account.markRead).not.toHaveBeenCalled();
     await waitFor(() => expect(screen.queryByTestId('notifications-mark-all')).toBeNull());
     expect(screen.queryByTestId('notification-n1-dot')).toBeNull();
     expect(screen.queryByTestId('notification-n2-dot')).toBeNull();

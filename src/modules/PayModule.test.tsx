@@ -221,6 +221,44 @@ describe('My pay', () => {
     expect(within(days).queryByText(/₹/)).toBeNull();
   });
 
+  it('a count with dates opens a sheet listing them; leave says its type and pay (team-app-fixes R11)', async () => {
+    harness({
+      ...PAY,
+      month: {
+        period: '2026-12',
+        fromDate: '2026-11-06',
+        toDate: '2026-12-05',
+        days: { present: 18, absent: 1, paidLeave: 1, unpaidLeave: 0.5, weekOff: 4, unmarked: 1 },
+        dates: {
+          absent: ['2026-11-12'],
+          leave: [
+            { date: '2026-11-20', typeName: 'Casual', paid: true, half: false },
+            { date: '2026-11-25', typeName: 'Unpaid leave', paid: false, half: true },
+          ],
+          halfDay: [],
+          unmarked: ['2026-12-01'],
+        },
+      },
+    });
+    await screen.findByTestId('pay-month-days');
+    // Present and Week off have no dates: not buttons.
+    expect(screen.getByTestId('pay-day-present').tagName).not.toBe('BUTTON');
+    expect(screen.getByTestId('pay-day-weekOff').tagName).not.toBe('BUTTON');
+
+    fireEvent.click(screen.getByTestId('pay-day-absent'));
+    const sheet = await screen.findByTestId('pay-dates-sheet-panel');
+    expect(within(sheet).getByRole('heading').textContent).toBe('Absent');
+    expect(within(sheet).getByText('Thu, 12 Nov 2026')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('pay-dates-close'));
+    await waitFor(() => expect(screen.queryByTestId('pay-dates-sheet-panel')).toBeNull());
+
+    fireEvent.click(screen.getByTestId('pay-day-unpaidLeave'));
+    const leave = await screen.findByTestId('pay-dates-sheet-panel');
+    expect(within(leave).getByText('Wed, 25 Nov 2026')).toBeTruthy();
+    expect(within(leave).getByText('Unpaid leave · Unpaid · Half day')).toBeTruthy();
+    expect(within(leave).queryByText('Fri, 20 Nov 2026')).toBeNull();
+  });
+
   it('opens a payslip in full with what the shop pays on top, and shares its PDF (team-app-fixes R4)', async () => {
     const h = harness();
     fireEvent.click(await screen.findByTestId('pay-slip-l1'));
@@ -359,5 +397,17 @@ describe('My pay text', () => {
       '0',
       '0.5',
     ]);
+    // Without dates (an older server, or a payslip) no row carries any.
+    expect(dayRows({ present: 2, absent: 1 }).some((r) => r.dates)).toBe(false);
+    const withDates = dayRows(
+      { present: 2, paidLeave: 1 },
+      {
+        absent: [],
+        leave: [{ date: '2026-11-20', typeName: null, paid: true, half: true }],
+        halfDay: [],
+        unmarked: [],
+      },
+    );
+    expect(withDates[1].dates).toEqual([{ date: '2026-11-20', line: 'Leave · Paid · Half day' }]);
   });
 });

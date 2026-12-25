@@ -96,8 +96,11 @@ export interface PunchScreenProps {
   enabled: boolean;
   /** "I have a code" (R7.2). */
   onHaveCode: () => void;
-  /** The pairing has ended and the phone is already wiped (R3.3). */
-  onUnpaired: () => void;
+  /**
+   * The pairing has ended and the phone is already wiped (R3.3). `message` is set when the employee
+   * paired another phone ("This phone was replaced by another phone.", team-app-fixes R7.3).
+   */
+  onUnpaired: (message?: string) => void;
   /** The signer failed outside the biometric check (`KEY_INVALIDATED`, `NO_KEYS`); the caller wipes. */
   onSignerError?: (code: BiometricSignerErrorCode, message: string) => void;
   testID?: string;
@@ -152,13 +155,16 @@ export function PunchScreen({
     return deps.sync.subscribe(setQueue);
   }, [deps.sync, enabled]);
 
-  const handleUnpaired = useCallback(async () => {
-    try {
-      await deps.pairingStore.wipe();
-    } finally {
-      onUnpaired();
-    }
-  }, [deps.pairingStore, onUnpaired]);
+  const handleUnpaired = useCallback(
+    async (message?: string) => {
+      try {
+        await deps.pairingStore.wipe();
+      } finally {
+        onUnpaired(message);
+      }
+    },
+    [deps.pairingStore, onUnpaired],
+  );
 
   /** R4.1b: `GET /me` for the direction and today's times; R9.3: the stored settings follow. */
   const refresh = useCallback(async () => {
@@ -177,7 +183,7 @@ export function PunchScreen({
       }
     } catch (error) {
       if (isServerRefusal(error) && error.notPaired) {
-        await handleUnpaired();
+        await handleUnpaired(error.replaced ? error.message : undefined);
         return;
       }
       if (!mounted.current) {
@@ -289,7 +295,7 @@ export function PunchScreen({
           return;
         case 'unpaired':
           // PunchFlow has already wiped the phone.
-          onUnpaired();
+          onUnpaired(result.replaced ? result.message : undefined);
           return;
       }
     }

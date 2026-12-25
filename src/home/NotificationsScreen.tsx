@@ -3,8 +3,8 @@
  * first, opened from the bell on Home. An unread row has a dot at its end and "Unread" in its
  * TalkBack text. Tapping a row marks it read and opens what it is about (`notificationTarget`,
  * the same rule as Home's banners); a row about nothing this app has a screen for re-reads the
- * state. **Mark all read** (shown while something is unread) marks every unread row read, one
- * call per row.
+ * state. **Mark all read** (shown while something is unread) marks every unread row read in one
+ * call (`POST /hr/worker/notifications/read-all`).
  *
  * The list is `useInbox`: the phone's copy first, then the server's. Placeholder rows pulse until
  * the first answer; the empty line shows only after it. A 401 goes to the shell (R9.3).

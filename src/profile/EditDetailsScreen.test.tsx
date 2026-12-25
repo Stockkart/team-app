@@ -1,7 +1,10 @@
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { WorkerProfileResponse } from '@stockkart/attendance-protocol';
+import type {
+  ProfileChangeRequestResponse,
+  WorkerProfileResponse,
+} from '@stockkart/attendance-protocol';
 
 import { renderThemed } from '../../test-support/render';
 import type { PhotoModules, PickedImage } from '../account/photo';
@@ -70,13 +73,37 @@ function serverProfile(name: string, phone: string): WorkerProfileResponse {
   };
 }
 
-async function harness(options: { photoUrl?: boolean } = {}) {
+function change(name: string, phone: string): ProfileChangeRequestResponse {
+  return {
+    id: 'pc1',
+    employeeId: 'e1',
+    requested: { name, phone },
+    before: { name: ACCOUNT.name, phone: ACCOUNT.phone },
+    status: 'PENDING',
+    createdAt: '2026-12-08T05:30:00Z',
+  };
+}
+
+async function harness(
+  options: { photoUrl?: boolean; pending?: ProfileChangeRequestResponse | null } = {},
+) {
   const authStore = new AuthStore({ storage: memoryStorage() });
   const stored = options.photoUrl === false ? { ...ACCOUNT, photoUrl: undefined } : ACCOUNT;
   await authStore.saveAccount(stored);
   const account = {
-    updateProfile: vi.fn(async (request: { name: string; phone: string }) =>
-      serverProfile(request.name, request.phone),
+    profile: vi.fn(
+      async (): Promise<WorkerProfileResponse> => ({
+        ...serverProfile(ACCOUNT.name, ACCOUNT.phone ?? ''),
+        pendingChange: options.pending ?? null,
+      }),
+    ),
+    withdrawProfileChange: vi.fn(async () => ({
+      ...change('x', 'y'),
+      status: 'WITHDRAWN' as const,
+    })),
+    updateProfile: vi.fn(
+      async (request: { name: string; phone: string }): Promise<WorkerProfileResponse> =>
+        serverProfile(request.name, request.phone),
     ),
     uploadPhoto: vi.fn(async () => ({
       photoUrl: '/api/v1/users/u1/photo',
@@ -175,6 +202,63 @@ describe('EditDetailsScreen (R8.2)', () => {
       phone: '+91 98765 43211',
       photoUrl: ACCOUNT.photoUrl,
     });
+  });
+
+  it('with an employee, a name/phone save waits for approval: the card shows the values and the screen stays (team-app-fixes R10.1)', async () => {
+    const h = await harness();
+    await waitFor(() => expect(screen.queryByTestId('edit-details-pending-loading')).toBeNull());
+    h.account.updateProfile.mockImplementation(async () => ({
+      ...serverProfile(ACCOUNT.name, ACCOUNT.phone ?? ''),
+      pendingChange: change('Priya S', '9876543211'),
+    }));
+    type('edit-details-name', 'Priya S');
+    type('edit-details-phone', '9876543211');
+    fireEvent.click(screen.getByTestId('edit-details-save'));
+    const card = await screen.findByTestId('edit-details-pending');
+    expect(card.textContent).toContain(STRINGS_EN['editDetails.pendingTitle']);
+    expect(card.textContent).toContain('Name: Priya S');
+    expect(card.textContent).toContain('Phone: 9876543211');
+    expect(screen.getByTestId('edit-details-notice').textContent).toBe(
+      STRINGS_EN['editDetails.sentForApproval'],
+    );
+    expect(h.onDone).not.toHaveBeenCalled();
+    // Nothing applied yet: the phone keeps the values in force.
+    expect(await h.authStore.profile()).toMatchObject({
+      name: ACCOUNT.name,
+      phone: ACCOUNT.phone,
+    });
+    // Save again with the same values: already waiting, nothing sent again.
+    fireEvent.click(screen.getByTestId('edit-details-save'));
+    await waitFor(() => expect(h.shell.refresh).toHaveBeenCalledTimes(2));
+    expect(h.account.updateProfile).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the change already waiting when it opens, and Withdraw request removes it', async () => {
+    const h = await harness({ pending: change('Priya Sharma', '9876543299') });
+    expect(screen.getByTestId('edit-details-pending-loading')).toBeTruthy();
+    const card = await screen.findByTestId('edit-details-pending');
+    // Only what changes is listed.
+    expect(card.textContent).toContain('Phone: 9876543299');
+    expect(card.textContent).not.toContain('Name:');
+    fireEvent.click(screen.getByTestId('edit-details-withdraw'));
+    await waitFor(() => expect(screen.queryByTestId('edit-details-pending')).toBeNull());
+    expect(h.account.withdrawProfileChange).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('edit-details-notice').textContent).toBe(
+      STRINGS_EN['editDetails.withdrawn'],
+    );
+  });
+
+  it('a withdraw the server refuses is shown word for word and the card stays', async () => {
+    const h = await harness({ pending: change('Priya S', '9876543210') });
+    await screen.findByTestId('edit-details-pending');
+    h.account.withdrawProfileChange.mockRejectedValueOnce(
+      new ServerRefusal(409, 'This request was already handled', inferAccountErrorCode),
+    );
+    fireEvent.click(screen.getByTestId('edit-details-withdraw'));
+    expect((await screen.findByTestId('edit-details-message')).textContent).toBe(
+      'This request was already handled',
+    );
+    expect(screen.getByTestId('edit-details-pending')).toBeTruthy();
   });
 
   it('with nothing changed, Save sends no profile update but still returns', async () => {

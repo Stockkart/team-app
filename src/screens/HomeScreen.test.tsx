@@ -378,7 +378,13 @@ describe('HomeScreen', () => {
   it('HR_APP_NOT_PAIRED from a punch hands over to the pairing screen', async () => {
     const h = harness(
       [ME],
-      [{ kind: 'unpaired', message: 'This phone is no longer paired. Ask your manager.' }],
+      [
+        {
+          kind: 'unpaired',
+          message: 'This phone is no longer paired. Ask your manager.',
+          replaced: false,
+        },
+      ],
     );
     renderHome(h);
     fireEvent.click(await screen.findByRole('button', { name: 'Check in' }));

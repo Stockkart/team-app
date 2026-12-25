@@ -98,6 +98,8 @@ export interface StoredWorkerState {
   pairing?: WorkerPairing;
   /** Today's times for the Attendance tile line (R6.5). */
   today?: WorkerToday;
+  /** The notices not opened yet, ACTIVE only; absent from older servers (team-app-fixes R12.1). */
+  unreadNotices?: number;
   serverTime?: string;
 }
 
@@ -463,6 +465,9 @@ export function toStoredState(value: WorkerStateLike): StoredWorkerState {
   if (value.today != null) {
     stored.today = value.today;
   }
+  if (typeof value.unreadNotices === 'number' && Number.isFinite(value.unreadNotices)) {
+    stored.unreadNotices = value.unreadNotices;
+  }
   if (typeof value.serverTime === 'string') {
     stored.serverTime = value.serverTime;
   }
@@ -502,7 +507,8 @@ function isStoredState(value: unknown): value is StoredWorkerState {
     (value['shop'] === undefined || isObject(value['shop'])) &&
     (value['employee'] === undefined || isObject(value['employee'])) &&
     (value['pairing'] === undefined || isObject(value['pairing'])) &&
-    (value['today'] === undefined || isObject(value['today']))
+    (value['today'] === undefined || isObject(value['today'])) &&
+    (value['unreadNotices'] === undefined || typeof value['unreadNotices'] === 'number')
   );
 }
 
