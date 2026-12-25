@@ -2,7 +2,7 @@
   "expo": {
     "name": "Stockkart Team",
     "slug": "stockkart-attendance",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "orientation": "portrait",
     "scheme": "stockkart-attendance",
     "userInterfaceStyle": "automatic",
