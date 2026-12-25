@@ -64,7 +64,8 @@ import {
   locationCheckOf,
   locationChipFor,
   statusLineFor,
-  todayPunchesOf,
+  todaySessionsOf,
+  todayWorkedOf,
   type LocationCheck,
 } from '../punch/punchScreen';
 import type { QueuedPunch } from '../queue/PunchQueue';
@@ -269,6 +270,8 @@ export function PunchScreen({
                   todayIn: result.response.todayIn,
                   todayOut: result.response.todayOut,
                   nextDirection: result.response.nextDirection,
+                  todaySessions: result.response.todaySessions,
+                  todayWorkedMinutes: result.response.todayWorkedMinutes,
                 },
           );
           await refresh();
@@ -319,7 +322,7 @@ export function PunchScreen({
 
   const today = status?.today ?? kolkataDate(new Date(clock()));
   const statusLine = statusLineFor(enabled ? status : null, queue, clock());
-  const punches = enabled ? todayPunchesOf(status) : [];
+  const shownStatus = enabled ? status : null;
   const location = locationChipFor(
     enabled ? settings : null,
     busy && settings?.locationCheck ? null : lastCheck,
@@ -393,7 +396,11 @@ export function PunchScreen({
       )}
 
       <View style={gap}>
-        <TodayCard punches={punches} testID={`${testID}-today`} />
+        <TodayCard
+          sessions={todaySessionsOf(shownStatus)}
+          workedMinutes={todayWorkedOf(shownStatus)}
+          testID={`${testID}-today`}
+        />
       </View>
 
       <View style={{ ...gap, flexDirection: 'row', flexWrap: 'wrap', gap: tokens.space.sm }}>

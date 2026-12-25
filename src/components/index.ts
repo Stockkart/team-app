@@ -114,6 +114,7 @@ export { StatusCard, statusCardLabel, type StatusCardProps, type StatusTone } fr
 export { StatusLine, type StatusLineProps } from './StatusLine';
 export { cardFrame, elevatedCard } from './surfaces';
 export { TextButton, type TextButtonProps } from './TextButton';
+export { SessionList, type SessionListProps } from './SessionList';
 export { TodayCard, type TodayCardProps } from './TodayCard';
 export { TopBar, TOP_BAR_ICON_SIZE, type TopBarAction, type TopBarProps } from './TopBar';
 export { useConfirmSheet, type UseConfirmSheet } from './useConfirmSheet';

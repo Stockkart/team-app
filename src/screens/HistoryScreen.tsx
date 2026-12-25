@@ -2,7 +2,8 @@
  * `HistoryScreen`: the worker's own punches of the last 31 calendar days including today
  * (Asia/Kolkata), newest first (R4.10), drawn on the Stockkart Team app's kit (design "Screen inventory":
  * History; R12.6, R12.15). The rows are grouped by day (`groupByDay`), each day one 20 dp card
- * headed by its date; a row is the direction as an icon — `arrowIn` in `success` for a check-in,
+ * headed by its date, then the day's check-in sessions and worked total (`daySummary`,
+ * team-app-fixes R13.7; "Check-out missing" on an earlier day left checked in); a row is the direction as an icon — `arrowIn` in `success` for a check-in,
  * `arrowOut` in `danger` for a check-out (3:1 on the card) — the time in `textPrimary`, the
  * direction words, and every flag as a plain sentence (`flagSentence`) in `warning`. A duplicate
  * (not counted) row is dimmed and says so. With no punch in the window the screen shows the one
@@ -29,7 +30,12 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
-import { flagSentence } from '@stockkart/attendance-protocol';
+import {
+  flagSentence,
+  sessionsFromPunches,
+  sessionsWorkedMinutes,
+  type AttendanceSession,
+} from '@stockkart/attendance-protocol';
 
 import {
   AppText,
@@ -39,11 +45,12 @@ import {
   ROW_HEIGHT,
   ROW_ICON_CIRCLE,
   ROW_ICON_SIZE,
+  SessionList,
   SkeletonDayCards,
   StatusCard,
 } from '../components';
 import type { HistoryCache, HistoryEntry } from '../history/HistoryCache';
-import { kolkataTime } from '../history/kolkataDates';
+import { kolkataDate, kolkataTime } from '../history/kolkataDates';
 import { loadHistory, type HistoryClient, type HistoryLoad } from '../history/loadHistory';
 import { t } from '../i18n';
 import { displayDate, punchButtonLabel } from '../punch/kolkata';
@@ -102,6 +109,36 @@ export function groupByDay(entries: readonly HistoryEntry[]): HistoryDay[] {
   return days;
 }
 
+/** What a day card shows above its punches (team-app-fixes R13.7). */
+export interface DaySummary {
+  /** The counted punches paired oldest first: `[1st, 2nd], [3rd, 4th], …`. */
+  sessions: AttendanceSession[];
+  /** Σ (out − in) over complete sessions, no break rule (the registers apply it); null = none. */
+  workedMinutes: number | null;
+  /** A finished day (before `todayDate`) whose last session has no check-out. */
+  missingCheckOut: boolean;
+}
+
+/**
+ * A day's sessions and total from its punches (wave-3 contract 2.4): punches alternate IN, OUT,
+ * so the counted ones pair in time order, a trailing single punch being an open session. Pure.
+ */
+export function daySummary(day: HistoryDay, todayDate: string): DaySummary {
+  const sessions = sessionsFromPunches(
+    day.entries.map((entry) => ({
+      at: new Date(entry.atMs).toISOString(),
+      time: entry.localTime,
+      counted: entry.counted,
+    })),
+  );
+  const last = sessions[sessions.length - 1];
+  return {
+    sessions,
+    workedMinutes: sessionsWorkedMinutes(sessions),
+    missingCheckOut: last !== undefined && last.out == null && day.date < todayDate,
+  };
+}
+
 type Shown =
   | { phase: 'loading' }
   | { phase: 'list'; entries: HistoryEntry[]; notice: string | null; lastUpdated: string | null }
@@ -113,6 +150,7 @@ const DUPLICATE_OPACITY = 0.5;
 export function HistoryScreen({ deps, onUnpaired }: HistoryScreenProps) {
   const { tokens } = useTheme();
   const [shown, setShown] = useState<Shown>({ phase: 'loading' });
+  const clock = deps.clock ?? Date.now;
   const mounted = useRef(true);
 
   useEffect(() => {
@@ -216,15 +254,28 @@ export function HistoryScreen({ deps, onUnpaired }: HistoryScreenProps) {
       {shown.entries.length === 0 ? (
         <EmptyState sentence={t('history.empty')} testID="history-empty" />
       ) : (
-        groupByDay(shown.entries).map((day) => <DayCard key={day.date} day={day} />)
+        groupByDay(shown.entries).map((day) => (
+          <DayCard key={day.date} day={day} today={kolkataDate(clock())} />
+        ))
       )}
     </ScrollView>
   );
 }
 
-/** One day's punches: a 20 dp card headed by the date, one row per punch. */
-export function DayCard({ day }: { day: HistoryDay }) {
+interface DayCardProps {
+  day: HistoryDay;
+  /** Today's `yyyy-MM-dd` (Asia/Kolkata): an open session today is "still in", earlier "missing". */
+  today: string;
+}
+
+/**
+ * One day: a 20 dp card headed by the date, its sessions and worked total (`daySummary`), then one
+ * row per punch.
+ */
+export function DayCard({ day, today }: DayCardProps) {
   const { tokens, scheme } = useTheme();
+  const summary = daySummary(day, today);
+  const testID = `history-day-${day.date}`;
   return (
     <View
       style={{
@@ -234,11 +285,28 @@ export function DayCard({ day }: { day: HistoryDay }) {
         paddingBottom: tokens.space.xs,
         marginBottom: tokens.space.md,
       }}
-      testID={`history-day-${day.date}`}
+      testID={testID}
     >
       <AppText variant="secondary" color="textSecondary" accessibilityRole="header">
         {displayDate(day.date)}
       </AppText>
+      {summary.sessions.length > 0 ? (
+        <View
+          style={{
+            paddingBottom: tokens.space.sm,
+            borderBottomWidth: 1,
+            borderBottomColor: tokens.color.borderDefault,
+          }}
+        >
+          <SessionList
+            sessions={summary.sessions}
+            workedMinutes={summary.workedMinutes}
+            open={day.date === today ? 'current' : 'missing'}
+            missingCheckOut={summary.missingCheckOut}
+            testID={`${testID}-session`}
+          />
+        </View>
+      ) : null}
       {day.entries.map((entry, index) => (
         <HistoryRow key={entry.punchId} entry={entry} last={index === day.entries.length - 1} />
       ))}

@@ -88,6 +88,8 @@ const ME: AppStatusResponse = {
   nextDirection: 'IN',
   todayIn: null,
   todayOut: null,
+  todaySessions: [],
+  todayWorkedMinutes: null,
   location: {
     locationCheck: true,
     shopLat: 28.6,
@@ -96,6 +98,13 @@ const ME: AppStatusResponse = {
     outsideAction: 'FLAG',
   },
   consent: { latestVersion: 1, reconsentRequired: false, agreedVersion: 1 },
+};
+
+/** The server after the first check-in of the day (one counted punch): next is a check-out. */
+const IN_0912: Partial<AppStatusResponse> = {
+  nextDirection: 'OUT',
+  todayIn: '09:12',
+  todaySessions: [{ in: '09:12', out: null }],
 };
 
 /** 2025-04-03 09:12:07 IST. */
@@ -177,6 +186,8 @@ function stored(lines: string[], response: Partial<AppPunchResponse> = {}): Punc
       todayIn: '09:12',
       todayOut: null,
       nextDirection: 'OUT',
+      todaySessions: [{ in: '09:12', out: null }],
+      todayWorkedMinutes: null,
       ...response,
     },
     lines,
@@ -333,33 +344,116 @@ describe('PunchScreen, enabled (R7.6, R7.10–R7.13)', () => {
   });
 
   it('OUT next: a danger "Check out" button, "In since 09:12" and the open row', async () => {
-    const h = harness([{ ...ME, nextDirection: 'OUT', todayIn: '09:12' }]);
+    const h = harness([{ ...ME, ...IN_0912 }]);
     renderPunch(h);
     const button = await screen.findByRole('button', { name: CHECK_OUT });
     expect(tokenNameOf(TOKENS.light, styleOf(button).backgroundColor)).toContain('danger');
     expect(screen.getByTestId('punch-screen-status-line').textContent).toBe('In since 09:12');
     expect(screen.getByTestId('punch-screen-today-row-0').getAttribute('aria-label')).toBe(
-      'IN 09:12 → OUT —',
+      'IN 09:12 → OUT still in',
     );
     expect(screen.queryByTestId('punch-screen-today-worked')).toBeNull();
   });
 
-  it('done for today: "Done for today · 8 h 53 m", the IN → OUT row and the worked footer (team-app-fixes R6)', async () => {
-    // What the server sends after a check-out: the next direction stays OUT.
-    const h = harness([{ ...ME, nextDirection: 'OUT', todayIn: '09:12', todayOut: '18:05' }]);
+  it('after a check-out the next punch is a check-in again: a success "Check in" button, "Out since 18:05 · worked …" (team-app-fixes R13.1)', async () => {
+    const h = harness([
+      {
+        ...ME,
+        nextDirection: 'IN',
+        todayIn: '09:12',
+        todayOut: '18:05',
+        todaySessions: [{ in: '09:12', out: '18:05' }],
+        todayWorkedMinutes: 488,
+      },
+    ]);
     renderPunch(h);
-    await screen.findByRole('button', { name: CHECK_OUT });
+    const button = await screen.findByRole('button', { name: CHECK_IN });
+    expect(tokenNameOf(TOKENS.light, styleOf(button).backgroundColor)).toContain('success');
+    expect(screen.queryByRole('button', { name: CHECK_OUT })).toBeNull();
     expect(screen.getByTestId('punch-screen-status-line').textContent).toBe(
-      'Done for today · 8 h 53 m',
+      'Out since 18:05 · worked 8 h 08 m',
     );
     expect(screen.getByTestId('punch-screen-today-row-0').getAttribute('aria-label')).toBe(
       'IN 09:12 → OUT 18:05',
     );
-    expect(screen.getByTestId('punch-screen-today-worked').textContent).toBe('Worked 8 h 53 m');
+    // The server's worked minutes (the break rule applied), not 18:05 − 09:12.
+    expect(screen.getByTestId('punch-screen-today-worked').textContent).toBe('Worked 8 h 08 m');
+  });
+
+  it('back from lunch: every session on the Today card, "In since 13:48" and "Check out" (team-app-fixes R13.7)', async () => {
+    const h = harness([
+      {
+        ...ME,
+        nextDirection: 'OUT',
+        todayIn: '09:02',
+        todayOut: '13:01',
+        todaySessions: [
+          { in: '09:02', out: '13:01' },
+          { in: '13:48', out: null },
+        ],
+        todayWorkedMinutes: 239,
+      },
+    ]);
+    renderPunch(h);
+    await screen.findByRole('button', { name: CHECK_OUT });
+    expect(screen.getByTestId('punch-screen-status-line').textContent).toBe('In since 13:48');
+    expect(screen.getByTestId('punch-screen-today-row-0').getAttribute('aria-label')).toBe(
+      'IN 09:02 → OUT 13:01',
+    );
+    expect(screen.getByTestId('punch-screen-today-row-1').getAttribute('aria-label')).toBe(
+      'IN 13:48 → OUT still in',
+    );
+    expect(screen.getByTestId('punch-screen-today-worked').textContent).toBe('Worked 3 h 59 m');
+  });
+
+  it('a stored check-out shows the punch answer\u2019s sessions and the next check-in at once', async () => {
+    const before: AppStatusResponse = { ...ME, ...IN_0912 };
+    const after: AppStatusResponse = {
+      ...ME,
+      nextDirection: 'IN',
+      todayIn: '09:12',
+      todayOut: '13:00',
+      todaySessions: [{ in: '09:12', out: '13:00' }],
+      todayWorkedMinutes: 228,
+    };
+    let answerMe: (value: AppStatusResponse) => void = () => undefined;
+    const h = harness(
+      [before],
+      [
+        stored(['Checked out at 13:00'], {
+          direction: 'OUT',
+          atLocal: '13:00',
+          todayOut: '13:00',
+          nextDirection: 'IN',
+          todaySessions: after.todaySessions,
+          todayWorkedMinutes: 228,
+        }),
+      ],
+    );
+    renderPunch(h);
+    const checkOut = await screen.findByRole('button', { name: CHECK_OUT });
+    // The /me read after the punch is held, so what shows comes from the punch answer itself.
+    h.getMe.mockImplementationOnce(
+      () =>
+        new Promise<AppStatusResponse>((resolve) => {
+          answerMe = resolve;
+        }),
+    );
+    fireEvent.click(checkOut);
+    expect(await screen.findByRole('button', { name: CHECK_IN })).toBeTruthy();
+    expect(screen.getByTestId('punch-screen-today-row-0').getAttribute('aria-label')).toBe(
+      'IN 09:12 → OUT 13:00',
+    );
+    expect(screen.getByTestId('punch-screen-today-worked').textContent).toBe('Worked 3 h 48 m');
+    expect(screen.getByTestId('punch-screen-status-line').textContent).toBe(
+      'Out since 13:00 · worked 3 h 48 m',
+    );
+    expect(h.getMe).toHaveBeenCalledTimes(2);
+    answerMe(after);
   });
 
   it('asks /me again on every focus and takes the direction from that answer (R4.1b)', async () => {
-    const h = harness([ME, { ...ME, nextDirection: 'OUT', todayIn: '09:12' }]);
+    const h = harness([ME, { ...ME, ...IN_0912 }]);
     renderPunch(h);
     await screen.findByRole('button', { name: CHECK_IN });
     refocus();
@@ -369,7 +463,7 @@ describe('PunchScreen, enabled (R7.6, R7.10–R7.13)', () => {
   });
 
   it('a stored punch: success card with the lines, the ring once, punchStored once, /me again, then the new direction (R7.13)', async () => {
-    const after: AppStatusResponse = { ...ME, nextDirection: 'OUT', todayIn: '09:12' };
+    const after: AppStatusResponse = { ...ME, ...IN_0912 };
     const h = harness(
       [ME, after],
       [stored(['Checked in at 09:12', flagSentence('OUTSIDE_SHOP')], { flags: ['OUTSIDE_SHOP'] })],
@@ -386,7 +480,7 @@ describe('PunchScreen, enabled (R7.6, R7.10–R7.13)', () => {
     expect(await screen.findByRole('button', { name: CHECK_OUT })).toBeTruthy();
     expect(screen.getByTestId('punch-screen-status-line').textContent).toBe('In since 09:12');
     expect(screen.getByTestId('punch-screen-today-row-0').getAttribute('aria-label')).toBe(
-      'IN 09:12 → OUT —',
+      'IN 09:12 → OUT still in',
     );
     // The ring is drawn (reduce motion off) and the location chip follows the flag.
     expect(screen.getByTestId('punch-button-ring')).toBeTruthy();
@@ -397,7 +491,7 @@ describe('PunchScreen, enabled (R7.6, R7.10–R7.13)', () => {
   });
 
   it('a refusal is a danger card word for word; punchRefused once; nothing else changes (R4.3)', async () => {
-    const before: AppStatusResponse = { ...ME, nextDirection: 'OUT', todayIn: '09:12' };
+    const before: AppStatusResponse = { ...ME, ...IN_0912 };
     const message =
       'Your shop has not turned on the Attendance app. Ask your manager to mark your attendance.';
     const h = harness([before], [{ kind: 'refused', message, code: 'HR_APP_OFF' }]);
@@ -416,7 +510,7 @@ describe('PunchScreen, enabled (R7.6, R7.10–R7.13)', () => {
   });
 
   it('a failed biometric check is a warning card with the R5.5 sentence; biometricFailed once; screen otherwise unchanged (R4.2d)', async () => {
-    const before: AppStatusResponse = { ...ME, nextDirection: 'OUT', todayIn: '09:12' };
+    const before: AppStatusResponse = { ...ME, ...IN_0912 };
     const h = harness(
       [before],
       [{ kind: 'biometric_required', message: BIOMETRIC_REQUIRED, code: 'BIOMETRIC_CANCELLED' }],
@@ -560,10 +654,7 @@ describe('PunchScreen, enabled (R7.6, R7.10–R7.13)', () => {
   it('under reduce motion: HH:mm clock, a minute interval, no ring on a stored punch (R12.7)', async () => {
     phone.reduceMotion = true;
     const setInterval = vi.spyOn(globalThis, 'setInterval');
-    const h = harness(
-      [ME, { ...ME, nextDirection: 'OUT', todayIn: '09:12' }],
-      [stored(['Checked in at 09:12'])],
-    );
+    const h = harness([ME, { ...ME, ...IN_0912 }], [stored(['Checked in at 09:12'])]);
     renderPunch(h);
     await screen.findByRole('button', { name: CHECK_IN });
     await waitFor(() => expect(screen.getByTestId('punch-screen-clock').textContent).toBe('09:12'));
@@ -596,7 +687,7 @@ describe('PunchScreen, enabled (R7.6, R7.10–R7.13)', () => {
   });
 
   it('every text on the screen is from the strings file or an HR-module text; none is empty', async () => {
-    const h = harness([{ ...ME, nextDirection: 'OUT', todayIn: '09:12' }]);
+    const h = harness([{ ...ME, ...IN_0912 }]);
     renderPunch(h);
     await screen.findByRole('button', { name: CHECK_OUT });
     const texts = Array.from(document.querySelectorAll('span'))
