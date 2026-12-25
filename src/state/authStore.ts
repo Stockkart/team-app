@@ -9,6 +9,7 @@
  * | `skat.account.token`             | the Bearer access token, alone                                  |
  * | `skat.account.lastState`         | the last `WorkerStateResponse` minus `notifications` and `account` |
  * | `skat.account.dismissedOutcome`  | the id of the rejection card the worker dismissed (R4.12)       |
+ * | `skat.account.hideAmounts`       | `1` while the worker keeps My pay's amounts hidden (team-app-fixes R5) |
  * | `skat.pairingOwnerUserId`        | the account the stored pairing was made under; survives log out (R9.5, R9.7) |
  * | `skat.themeOverride`             | `system | light | dark`; survives log out (R12.10)               |
  *
@@ -18,7 +19,7 @@
  * every write is checked against {@link MAX_SECURE_VALUE_BYTES} before it reaches the store. The
  * split also makes the two clear operations exact: {@link clearSession} deletes the token key and
  * nothing else (R9.3), {@link clearForLogout} deletes every `skat.account*` key, empties the SQLite
- * history and notifications caches through the injected `clearCaches`, and leaves
+ * history, notifications and payslip caches through the injected `clearCaches`, and leaves
  * `skat.themeOverride` and `skat.pairingOwnerUserId` alone (R9.5, R12.10). Neither touches the
  * pairing record, the installation id, the hardware keys or the offline queue (D9): those are
  * `PairingStore.wipe()`'s, and `skat.pairingOwnerUserId` goes with them (`PairingStore.wipe()` is
@@ -134,6 +135,7 @@ export const ACCOUNT_KEY = 'skat.account';
 export const TOKEN_KEY = 'skat.account.token';
 export const LAST_STATE_KEY = 'skat.account.lastState';
 export const DISMISSED_OUTCOME_KEY = 'skat.account.dismissedOutcome';
+export const HIDE_AMOUNTS_KEY = 'skat.account.hideAmounts';
 export const PAIRING_OWNER_KEY = 'skat.pairingOwnerUserId';
 export const THEME_OVERRIDE_KEY = 'skat.themeOverride';
 
@@ -146,6 +148,7 @@ export const ACCOUNT_KEYS: readonly string[] = [
   ACCOUNT_KEY,
   LAST_STATE_KEY,
   DISMISSED_OUTCOME_KEY,
+  HIDE_AMOUNTS_KEY,
 ];
 
 /** The keys log out keeps; next to the pairing's own (`PairingStore`). */
@@ -266,6 +269,19 @@ export class AuthStore {
     }
   }
 
+  /** My pay's amounts are hidden by the worker's choice; shown by default (team-app-fixes R5). */
+  async hideAmounts(): Promise<boolean> {
+    return (await this.storage.getItem(HIDE_AMOUNTS_KEY)) === '1';
+  }
+
+  async setHideAmounts(hide: boolean): Promise<void> {
+    if (hide) {
+      await this.put(HIDE_AMOUNTS_KEY, '1');
+    } else {
+      await this.storage.deleteItem(HIDE_AMOUNTS_KEY);
+    }
+  }
+
   /** The worker's theme choice; `system` when none was made (R12.10). */
   async themeOverride(): Promise<ThemeOverride> {
     const raw = await this.storage.getItem(THEME_OVERRIDE_KEY);
@@ -346,9 +362,10 @@ export class AuthStore {
   }
 
   /**
-   * Log out (R9.5, R11.8): deletes the token, the profile, the last state and the dismissed
-   * outcome, then empties the history and notifications caches. Keeps the theme choice (R12.10)
-   * and the pairing's owner id, and never touches the pairing, the keys or the offline queue (D9).
+   * Log out (R9.5, R11.8): deletes the token, the profile, the last state, the dismissed
+   * outcome and the hide-amounts choice, then runs `clearCaches` (the history, notifications and
+   * payslip caches, the saved payslip PDFs). Keeps the theme choice (R12.10) and the pairing's
+   * owner id, and never touches the pairing, the keys or the offline queue (D9).
    * Safe to call twice. Runs every step and rethrows the first failure afterwards, like
    * `PairingStore.wipe()`.
    */

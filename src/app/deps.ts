@@ -21,9 +21,10 @@
  * home screen within the same tick (R6.16) and asks for a send attempt.
  *
  * Stockkart Team (worker-app design DD16, R9.1, R9.2): the account layer is the second half of the
- * deps. `AuthStore` holds the session in the secure store and empties the history and
- * notifications caches on log out; `AccountClient` is the Bearer client over the same transport
- * rules as `AppClient` but never an envelope header; `googleSignIn` returns Google ID tokens only;
+ * deps. `AuthStore` holds the session in the secure store and on log out empties the history,
+ * notifications and payslip caches, deletes the saved payslip PDFs and forgets the unread-notice
+ * count; `AccountClient` is the Bearer client over the same transport rules as `AppClient` but
+ * never an envelope header; `googleSignIn` returns Google ID tokens only;
  * `workerPairingFlow` is the HR-module `PairingFlow` over `WorkerPairingClient`, so a signed-in
  * worker redeems a code on `/hr/worker/pairings/*` with the token (R7.2), and over
  * `ownedPairingStore`, so a completed pairing records which account made it (R9.5–R9.7); `photo`
@@ -58,6 +59,7 @@ import { biometricSigner } from '../signer/nativeSigner';
 import { AuthStore } from '../state/authStore';
 import { NotificationsCache } from '../state/NotificationsCache';
 import { PairingStore } from '../state/pairingStore';
+import { UnreadNotices } from '../state/UnreadNotices';
 import type { GoogleSignIn } from '../account/googleSignIn';
 import { nativeGoogleSignIn } from '../account/nativeGoogleSignIn';
 import { expoPhotoModules } from '../account/expoPhoto';
@@ -65,6 +67,7 @@ import type { PhotoModules } from '../account/photo';
 import { appStateForeground } from './foreground';
 import type { PairingEnded } from './pairingEnded';
 import { expoPayslipFiles } from '../pay/expoPayslipFiles';
+import { PayslipCache } from '../pay/PayslipCache';
 import type { PayslipFiles } from '../pay/payslipFiles';
 import type { ForegroundSource } from './useAppState';
 
@@ -103,8 +106,12 @@ export interface AppDeps {
   workerPairingFlow: PairingFlow;
   /** The app came to the foreground: the shell re-resolves (R3.10). */
   foreground: ForegroundSource;
-  /** Saves a payslip PDF and opens the share sheet (team-app-pay A2.3). */
+  /** Saves a payslip PDF once per line and opens the share sheet (team-app-pay A2.3). */
   payslipFiles: PayslipFiles;
+  /** The payslips last opened, shown first on the next visit (team-app-fixes R4.2). */
+  payslipCache: PayslipCache;
+  /** The unread notices as last counted, for Home's Notices badge (team-app-fixes R3). */
+  unreadNotices: UnreadNotices;
 }
 
 /** Builds the app's dependencies once, at start-up, and starts the sync worker. */
@@ -116,10 +123,22 @@ export function createAppDeps(): AppDeps {
   const queue = new PunchQueue(db);
   const historyCache = new HistoryCache(db);
   const notificationsCache = new NotificationsCache(db);
+  const payslipCache = new PayslipCache(db);
+  const unreadNotices = new UnreadNotices();
   const authStore = new AuthStore({
     clearCaches: async () => {
-      await historyCache.clear();
-      await notificationsCache.clear();
+      unreadNotices.reset();
+      // Every clear runs even when one fails (the PDFs do not depend on SQLite); first failure wins.
+      const results = await Promise.allSettled([
+        historyCache.clear(),
+        notificationsCache.clear(),
+        payslipCache.clear(),
+        expoPayslipFiles.clear(),
+      ]);
+      const failed = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
+      if (failed) {
+        throw failed.reason;
+      }
     },
   });
 
@@ -203,5 +222,7 @@ export function createAppDeps(): AppDeps {
     workerPairingFlow,
     foreground: appStateForeground,
     payslipFiles: expoPayslipFiles,
+    payslipCache,
+    unreadNotices,
   };
 }

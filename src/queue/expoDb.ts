@@ -7,9 +7,10 @@
  * `deleteQueue` step `PairingStore.wipe()` runs (R3.3, R9.6): it closes the connection and
  * removes the file, and treats "no such file" as done so a second wipe is harmless.
  *
- * Every table that lives in this file (the punch queue, the history cache and the notifications
- * cache) has its idempotent schema run every time a connection is opened. `PunchQueue`,
- * `HistoryCache` and `NotificationsCache` run their own schema once per instance, which is not
+ * Every table that lives in this file (the punch queue, the history cache, the notifications
+ * cache and the payslip cache) has its idempotent schema run every time a connection is opened.
+ * `PunchQueue`, `HistoryCache`, `NotificationsCache` and `PayslipCache` run their own schema once
+ * per instance, which is not
  * enough here: after a wipe the next open starts a fresh file while the instances built at
  * start-up (`src/app/deps.ts`) live on, so the file must be made whole again by the open itself.
  *
@@ -20,6 +21,7 @@
 import * as SQLite from 'expo-sqlite';
 
 import { PUNCH_HISTORY_SCHEMA } from '../history/HistoryCache';
+import { PAYSLIP_CACHE_SCHEMA } from '../pay/PayslipCache';
 import {
   NOTIFICATIONS_CACHE_SCHEMA,
   PUNCH_QUEUE_SCHEMA,
@@ -42,6 +44,7 @@ export function openQueueDatabase(): Promise<SqlDatabase> {
         await db.execAsync(PUNCH_QUEUE_SCHEMA);
         await db.execAsync(PUNCH_HISTORY_SCHEMA);
         await db.execAsync(NOTIFICATIONS_CACHE_SCHEMA);
+        await db.execAsync(PAYSLIP_CACHE_SCHEMA);
         return db;
       })
       .catch((error: unknown) => {

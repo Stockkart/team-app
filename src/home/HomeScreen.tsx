@@ -21,15 +21,22 @@
  * only trusted for the day the server computed it: on a later day without network it reads "Not
  * checked in" rather than yesterday's times.
  *
- * Tapping a banner marks it read (server and cache) and opens the related screen (R10.1): a
- * profile request opens Profile; an approval or rejection re-reads the state, which decides the
- * screen (Home stays Home; a rejection would already have moved the worker to Join).
+ * Tapping a banner marks it read (server and cache) and opens the related screen (R10.1,
+ * `notificationTarget`): a profile request opens Profile, a notice Notices, and so on; anything
+ * else re-reads the state, which decides the screen (Home stays Home; a rejection would already
+ * have moved the worker to Join).
+ *
+ * The band's bell (team-app-fixes R2) opens the Notifications list and carries a red badge with
+ * the unread count (`useInbox`, the same rows as the banners); the Notices tile carries the unread
+ * notices (`deps.unreadNotices`, R3). Both are refreshed each time Home is shown again, which is
+ * also when the Notifications list or Notices closes (R2.4).
  *
  * The screen imports no Expo module and no navigator: `deps` and `shell` come as props. The
  * status-bar inset is read here (`useSafeAreaInsets`) and handed to the band, which sits above
  * `Screen`'s padded body.
  */
-import { useCallback } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -39,20 +46,24 @@ import type { ShellScreenProps } from '../app/screenProps';
 import {
   AppText,
   Avatar,
+  Badge,
   Banner,
   GradientHeader,
+  IconButton,
   ModuleTile,
   Screen,
   type BannerItem,
 } from '../components';
 import { t } from '../i18n';
 import { useAvatarSource } from '../join/screenSupport';
-import { useBanners } from '../join/useBanners';
+import { bannerItemsOf } from '../join/useBanners';
+import { useInbox } from '../join/useInbox';
 import { tilesFor, type Tile } from '../modules/registry';
 import { displayDate, kolkataDate } from '../punch/kolkata';
 import type { AccountProfile, StoredWorkerState } from '../state/authStore';
 import { useTheme } from '../theme';
 import { greetingFor, kolkataHour } from './greeting';
+import { notificationTarget, openTarget } from './notificationTarget';
 import { statusLine } from './statusLine';
 
 export interface WorkerHomeScreenProps extends ShellScreenProps {
@@ -62,6 +73,10 @@ export interface WorkerHomeScreenProps extends ShellScreenProps {
   /** The server was not reachable: the screen works from `state` and says so. */
   offline: boolean;
   onOpenModule: (key: ModuleKey) => void;
+  /** The bell: the Notifications list (team-app-fixes R2.2). */
+  onOpenNotifications: () => void;
+  /** An attendance request's notification: the Mark request screen. */
+  onOpenMarkRequest: () => void;
   /** Phone clock in epoch milliseconds; `Date.now` on the phone. */
   now?: () => number;
 }
@@ -69,14 +84,8 @@ export interface WorkerHomeScreenProps extends ShellScreenProps {
 /** The avatar on the band (design "Home header": 56 dp, `onSoft`). */
 export const HOME_AVATAR_SIZE = 56;
 
-/** The notification type whose banner opens Profile (R8.7, R10.1). */
-const PROFILE_REQUESTED = 'PROFILE_REQUESTED';
-/** A notice's banner opens Notices (team-app-requests-notices R3.3). */
-const NOTICE = 'NOTICE';
-/** "Ask for any leave for December before …" opens Leave (payroll-cycle P3.1). */
-const LEAVE_DEADLINE_SOON = 'LEAVE_DEADLINE_SOON';
-/** "Your payslip … is ready" and "Your salary … was paid" open My pay (team-app-pay A3.3). */
-const PAY_TYPES: readonly string[] = ['PAYSLIP_READY', 'SALARY_PAID'];
+/** The bell glyph in its 48 dp button. */
+const BELL_SIZE = 24;
 
 /**
  * The Attendance tile's line for the phone's `today`: the server's times when they are for this
@@ -94,6 +103,8 @@ export function WorkerHomeScreen({
   profile,
   offline,
   onOpenModule,
+  onOpenNotifications,
+  onOpenMarkRequest,
   now = Date.now,
 }: WorkerHomeScreenProps) {
   const { tokens } = useTheme();
@@ -104,31 +115,39 @@ export function WorkerHomeScreen({
   const todayDate = kolkataDate(new Date(nowMs));
   const greeting = greetingFor(kolkataHour(nowMs), name);
   const avatar = useAvatarSource(deps.account, profile?.photoUrl);
-  const banners = useBanners(deps, shell);
+  const inbox = useInbox(deps, shell);
+  const unreadNotices = useUnreadNotices(deps, shell, {
+    enabled: !offline && state.modules.includes('NOTICES'),
+  });
+
+  // Shown again (back from a module or the Notifications list): fresh counts (R2.4, R3.3). The
+  // first focus is the mount, where both have just been read.
+  const firstFocus = useRef(true);
+  const { sync } = inbox;
+  const refreshNotices = unreadNotices.refresh;
+  useFocusEffect(
+    useCallback(() => {
+      if (firstFocus.current) {
+        firstFocus.current = false;
+        return;
+      }
+      void sync();
+      void refreshNotices();
+    }, [sync, refreshNotices]),
+  );
 
   const onBanner = useCallback(
     (item: BannerItem) => {
-      void banners.markRead(item.id).then(() => {
-        if (item.type === PROFILE_REQUESTED) {
-          onOpenModule('PROFILE');
+      void inbox.markRead(item.id).then(() => {
+        const target = notificationTarget(item.type);
+        if (target === null) {
+          void shell.refresh();
           return;
         }
-        if (item.type === NOTICE) {
-          onOpenModule('NOTICES');
-          return;
-        }
-        if (item.type === LEAVE_DEADLINE_SOON) {
-          onOpenModule('LEAVE');
-          return;
-        }
-        if (item.type && PAY_TYPES.includes(item.type)) {
-          onOpenModule('PAY');
-          return;
-        }
-        return shell.refresh();
+        openTarget(target, onOpenModule, onOpenMarkRequest);
       });
     },
-    [banners, onOpenModule, shell],
+    [inbox, onOpenModule, onOpenMarkRequest, shell],
   );
 
   const tiles = tilesFor(state.modules);
@@ -143,6 +162,14 @@ export function WorkerHomeScreen({
         statusLine={tile.key === 'ATTENDANCE' ? todayLine(state, todayDate) : undefined}
         size={tile.def.size}
         tint={tile.def.tint}
+        badge={
+          tile.key === 'NOTICES' && unreadNotices.count
+            ? {
+                count: unreadNotices.count,
+                label: t('notices.unreadCount', { count: unreadNotices.count }),
+              }
+            : undefined
+        }
         onPress={() => onOpenModule(tile.key)}
         testID={`home-module-${tile.key.toLowerCase()}`}
       />
@@ -185,6 +212,23 @@ export function WorkerHomeScreen({
             {displayDate(todayDate)}
           </AppText>
         </View>
+        <View style={{ marginLeft: tokens.space.sm }}>
+          <IconButton
+            icon="bell"
+            label={
+              inbox.unread > 0
+                ? t('home.notificationsUnread', { count: inbox.unread })
+                : t('home.notifications')
+            }
+            onPress={onOpenNotifications}
+            size={BELL_SIZE}
+            testID="home-bell"
+          >
+            <View style={{ position: 'absolute', top: 0, right: 0 }}>
+              <Badge count={inbox.unread} testID="home-bell-badge" />
+            </View>
+          </IconButton>
+        </View>
       </View>
     </GradientHeader>
   );
@@ -203,7 +247,7 @@ export function WorkerHomeScreen({
         </AppText>
       ) : null}
 
-      <Banner items={banners.items} onPress={onBanner} testID="home-banners" />
+      <Banner items={bannerItemsOf(inbox.items)} onPress={onBanner} testID="home-banners" />
 
       <View style={{ marginTop: tokens.space.sm }} testID="home-grid">
         {large.map((tile) => (
@@ -237,4 +281,43 @@ export function pairs<T>(items: readonly T[]): T[][] {
     rows.push(items.slice(i, i + 2));
   }
   return rows;
+}
+
+interface UnreadNoticesView {
+  /** The last count, or null before the first one. */
+  count: number | null;
+  /** Re-reads `GET /hr/worker/notices` and stores the count. Never rejects. */
+  refresh(): Promise<void>;
+}
+
+/**
+ * The Notices tile's count (R3.1): what `deps.unreadNotices` holds (the Notices screen lowers it
+ * the moment a notice is opened), read from the server on mount and by `refresh()`.
+ */
+function useUnreadNotices(
+  deps: WorkerHomeScreenProps['deps'],
+  shell: WorkerHomeScreenProps['shell'],
+  { enabled }: { enabled: boolean },
+): UnreadNoticesView {
+  const store = deps.unreadNotices;
+  const [count, setCount] = useState<number | null>(() => store.get());
+  useEffect(() => store.subscribe(setCount), [store]);
+
+  const refresh = useCallback(async (): Promise<void> => {
+    if (!enabled) {
+      return;
+    }
+    try {
+      store.setFrom(await deps.account.notices());
+    } catch (error) {
+      // A 401 goes to the shell; otherwise the badge keeps the last count.
+      shell.handleError(error);
+    }
+  }, [deps.account, enabled, shell, store]);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  return { count, refresh };
 }

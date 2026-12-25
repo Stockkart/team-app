@@ -343,10 +343,11 @@ describe('PunchScreen, enabled (R7.6, R7.10–R7.13)', () => {
     expect(screen.queryByTestId('punch-screen-today-worked')).toBeNull();
   });
 
-  it('done for today: "Done for today · 8 h 53 m", the pair row and the worked footer, IN next again', async () => {
-    const h = harness([{ ...ME, nextDirection: 'IN', todayIn: '09:12', todayOut: '18:05' }]);
+  it('done for today: "Done for today · 8 h 53 m", the IN → OUT row and the worked footer (team-app-fixes R6)', async () => {
+    // What the server sends after a check-out: the next direction stays OUT.
+    const h = harness([{ ...ME, nextDirection: 'OUT', todayIn: '09:12', todayOut: '18:05' }]);
     renderPunch(h);
-    await screen.findByRole('button', { name: CHECK_IN });
+    await screen.findByRole('button', { name: CHECK_OUT });
     expect(screen.getByTestId('punch-screen-status-line').textContent).toBe(
       'Done for today · 8 h 53 m',
     );

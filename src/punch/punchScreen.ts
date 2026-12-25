@@ -120,10 +120,12 @@ export function formatDuration(totalMinutes: number): string {
 }
 
 /**
- * The punches of the day as the `/me` answer describes them: `todayIn` is the first counted punch
- * (always an IN); `todayOut`, when present, is the last counted punch, whose direction is the
- * opposite of `nextDirection` (an OUT when the next tap is IN, else an IN). Nothing in between is
- * known, so the list has at most two entries.
+ * The punches of the day as the `/me` answer describes them, with the directions the server gave
+ * them: `todayIn` is the first counted punch, which the server stores as an IN; `todayOut`, when
+ * present, is the last counted punch, and the server stores every counted punch after the first
+ * as an OUT (its rule: IN when the day has no counted punch yet, else OUT; `nextDirection` stays
+ * OUT for the rest of the day). Nothing in between is known, so the list has at most two entries
+ * (team-app-fixes R6).
  */
 export function todayPunchesOf(status: TodayStatus | null | undefined): TodayPunch[] {
   const first = status?.todayIn ?? null;
@@ -133,7 +135,7 @@ export function todayPunchesOf(status: TodayStatus | null | undefined): TodayPun
   const punches: TodayPunch[] = [{ direction: 'IN', time: first }];
   const last = status.todayOut ?? null;
   if (last != null && last.length > 0) {
-    punches.push({ direction: status.nextDirection === 'IN' ? 'OUT' : 'IN', time: last });
+    punches.push({ direction: 'OUT', time: last });
   }
   return punches;
 }
@@ -183,8 +185,8 @@ export function todayRows(punches: readonly TodayPunch[]): TodayRow[] {
 /**
  * The status line (R7.11), exactly one of: "N punches waiting to be sent" while punches wait
  * (HR-module R6.16 text); "Not checked in yet" without a first punch today (or with a `/me` answer
- * for another day, R6.7); "Done for today · 8 h 05 m" when an OUT closed the day (the next
- * direction is IN again); "In since 09:12" otherwise.
+ * for another day, R6.7); "Done for today · 8 h 05 m" once the day has a check-out (a later
+ * check-out moves the time on); "In since 09:12" otherwise.
  */
 export function statusLineFor(
   status: TodayStatus | null | undefined,
@@ -203,7 +205,7 @@ export function statusLineFor(
     return t('punch.notCheckedInYet');
   }
   const worked = workedDuration(punches);
-  if (worked !== undefined && status.nextDirection === 'IN') {
+  if (worked !== undefined) {
     return t('punch.doneForToday', { duration: formatDuration(worked) });
   }
   return t('punch.inSince', { time: punches[0].time });

@@ -44,6 +44,11 @@ vi.mock('expo-secure-store', () => ({
   WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'WHEN_UNLOCKED_THIS_DEVICE_ONLY',
 }));
 vi.mock('expo-crypto', () => ({ randomUUID: () => 'EXPO-UUID' }));
+// The pairing screen's scanner imports expo-camera at load; the catalogue hides the camera.
+vi.mock('expo-camera', () => ({
+  CameraView: () => null,
+  useCameraPermissions: () => [null, async () => undefined],
+}));
 vi.mock('expo-haptics', () => ({
   impactAsync: vi.fn(async () => undefined),
   notificationAsync: vi.fn(async () => undefined),

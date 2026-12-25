@@ -149,6 +149,15 @@ export const STRINGS_EN = {
   'home.notCheckedIn': 'Not checked in',
   'home.checkedIn': 'Checked in {in}',
   'home.checkedInOut': 'Checked in {in} · out {out}',
+  'home.notifications': 'Notifications',
+  'home.notificationsUnread': 'Notifications, {count} unread',
+  'badge.overMax': '9+',
+
+  // --- Notifications list (team-app-fixes R2) ---
+  'notifications.title': 'Notifications',
+  'notifications.none': 'No notifications yet',
+  'notifications.unread': 'Unread',
+  'notifications.markAllRead': 'Mark all read',
   'module.attendance': 'Attendance',
   'module.history': 'History',
   'module.leave': 'Leave',
@@ -169,6 +178,7 @@ export const STRINGS_EN = {
   'pay.monthTitle': 'This month so far',
   'pay.monthNote': 'Days counted until today. Pay is worked out when the month closes.',
   'pay.monthNone': 'You did not work in this salary month.',
+  'pay.dayEmployed': 'Days employed',
   'pay.dayPresent': 'Present',
   'pay.dayHalf': 'Half days',
   'pay.dayPaidLeave': 'Leave with pay',
@@ -231,8 +241,8 @@ export const STRINGS_EN = {
   'pay.slipNet': 'Net pay',
   'pay.slipPaidBy': 'Paid on {date} by {method}',
   'pay.slipAdvanceLeft': 'Advance still owed: {amount}',
-  'pay.slipDownload': 'Download payslip',
-  'pay.slipDownloadFailed': "Couldn't download the payslip. Try again when you have network.",
+  'pay.slipShare': 'Share PDF',
+  'pay.slipShareFailed': "Couldn't get the payslip PDF. Try again when you have network.",
   'pay.methodCash': 'cash',
   'pay.methodBank': 'bank transfer',
   'pay.methodUpi': 'UPI',
@@ -301,6 +311,7 @@ export const STRINGS_EN = {
   'notices.important': 'Important',
   'notices.from': 'From {name} · {when}',
   'notices.notReachable': "Couldn't reach Stockkart. Notices show again when you have network.",
+  'notices.unreadCount': '{count} unread',
 
   'markRequest.open': "Couldn't check in? Ask your manager",
   'markRequest.title': 'Ask to mark attendance',
@@ -350,6 +361,40 @@ export const STRINGS_EN = {
   'attendance.notEnabledTitle': 'Enable biometric check-in.',
   'attendance.notEnabledLine': 'Ask your manager for a code.',
   'attendance.haveCode': 'I have a code',
+
+  // --- Pairing: Pair this phone, Is this you? (R2.3–R2.7; team-app-fixes R1) ---
+  'pairing.title': 'Pair this phone',
+  'pairing.hint': 'Scan the QR code your manager shows you, or type the 8 characters under it.',
+  'pairing.codeLabel': 'Pairing code',
+  'pairing.codePlaceholder': '8 characters',
+  'pairing.continue': 'Continue',
+  'pairing.retry': 'Retry',
+  'pairing.allowCamera': 'Allow camera',
+  'pairing.allowCameraLine':
+    'Allow the camera to scan the QR code your manager shows you, or type the 8 characters below.',
+  'pairing.confirmTitle': 'Is this you?',
+  'pairing.shop': 'Shop',
+  'pairing.employee': 'Employee',
+  'pairing.yesThisIsMe': 'Yes, this is me',
+  'pairing.notMe': "No, this isn't me",
+
+  // --- Pairing: consent, paired, stopped (R2.8, R2.9, R9.13; team-app-fixes R1) ---
+  'consent.title': 'Before we pair this phone',
+  'consent.reconsentTitle': 'Updated consent',
+  'consent.intro': '{name} at {shop}. Please read, then choose.',
+  'consent.reconsentIntro':
+    'The consent text has changed. Please read it again before your next check-in.',
+  'consent.recorded': 'What is recorded',
+  'consent.neverRecorded': 'What is never recorded',
+  'consent.visibility': 'Who can see it',
+  'consent.agree': 'I agree',
+  'consent.retry': 'Retry',
+  'consent.decline': "Don't agree",
+  'consent.saveFailed': 'Could not save. Try again.',
+  'consent.pairedTitle': 'This phone is paired',
+  'consent.pairedLine': 'Open the app near the shop and tap the button to check in or out.',
+  'consent.continue': 'Continue',
+  'consent.stoppedTitle': 'Pairing stopped',
 
   // --- Check-in screen (R7.10–R7.13) ---
   'punch.checkIn': 'Check in',

@@ -151,7 +151,7 @@ describe('Property: statusLineFor is exactly one of the four texts and the waiti
             return;
           }
           const worked = referenceWorked(list);
-          if (worked !== undefined && status?.nextDirection === 'IN') {
+          if (worked !== undefined) {
             const match = DONE.exec(line);
             expect(match, line).not.toBeNull();
             expect(Number(match?.[1]) * 60 + Number(match?.[2])).toBe(worked);

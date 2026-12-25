@@ -7,6 +7,7 @@ import {
   ACCOUNT_KEYS,
   AuthStore,
   DISMISSED_OUTCOME_KEY,
+  HIDE_AMOUNTS_KEY,
   LAST_STATE_KEY,
   MAX_SECURE_VALUE_BYTES,
   KEPT_ON_LOGOUT_KEYS,
@@ -348,16 +349,29 @@ describe('AuthStore', () => {
     });
   });
 
+  describe('hide amounts (team-app-fixes R5)', () => {
+    it('shows amounts by default, remembers a hide and forgets it on show', async () => {
+      expect(await store.hideAmounts()).toBe(false);
+      await store.setHideAmounts(true);
+      expect(await store.hideAmounts()).toBe(true);
+      expect(mem.map.get(HIDE_AMOUNTS_KEY)).toBe('1');
+      await store.setHideAmounts(false);
+      expect(await store.hideAmounts()).toBe(false);
+      expect(mem.map.has(HIDE_AMOUNTS_KEY)).toBe(false);
+    });
+  });
+
   describe('keys', () => {
     it('stores under skat.account*, the theme and the pairing owner under their own keys, and clearForLogout lists every account key but those two', async () => {
       expect(ACCOUNT_KEY).toBe('skat.account');
       expect(TOKEN_KEY).toBe('skat.account.token');
       expect(LAST_STATE_KEY).toBe('skat.account.lastState');
       expect(DISMISSED_OUTCOME_KEY).toBe('skat.account.dismissedOutcome');
+      expect(HIDE_AMOUNTS_KEY).toBe('skat.account.hideAmounts');
       expect(PAIRING_OWNER_KEY).toBe('skat.pairingOwnerUserId');
       expect(THEME_OVERRIDE_KEY).toBe('skat.themeOverride');
       expect([...ACCOUNT_KEYS].sort()).toEqual(
-        [TOKEN_KEY, ACCOUNT_KEY, LAST_STATE_KEY, DISMISSED_OUTCOME_KEY].sort(),
+        [TOKEN_KEY, ACCOUNT_KEY, LAST_STATE_KEY, DISMISSED_OUTCOME_KEY, HIDE_AMOUNTS_KEY].sort(),
       );
       expect([...KEPT_ON_LOGOUT_KEYS].sort()).toEqual(
         [PAIRING_OWNER_KEY, THEME_OVERRIDE_KEY].sort(),
@@ -371,6 +385,7 @@ describe('AuthStore', () => {
       await store.saveAccount(account);
       await store.saveLastState(activeState);
       await store.setDismissedOutcomeId('r1');
+      await store.setHideAmounts(true);
       await store.setPairingOwnerUserId(account.userId);
       await store.setThemeOverride('light');
       expect([...mem.map.keys()].sort()).toEqual([...ACCOUNT_KEYS, ...KEPT_ON_LOGOUT_KEYS].sort());

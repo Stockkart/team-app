@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { HrNotificationType } from '@stockkart/attendance-protocol';
@@ -18,6 +18,29 @@ const INSETS = vi.hoisted(() => ({ top: 24, bottom: 0, left: 0, right: 0 }));
 vi.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => INSETS,
 }));
+// `useFocusEffect` runs its effect on mount like the real hook; `refocus()` runs it again, as when
+// the worker comes back to Home.
+const FOCUS = vi.hoisted(() => ({ effects: new Set<() => void>() }));
+vi.mock('@react-navigation/native', async () => {
+  const { useEffect } = await import('react');
+  return {
+    useFocusEffect: (effect: () => void) => {
+      useEffect(() => {
+        FOCUS.effects.add(effect);
+        effect();
+        return () => {
+          FOCUS.effects.delete(effect);
+        };
+      }, [effect]);
+    },
+  };
+});
+
+function refocus() {
+  act(() => {
+    for (const effect of FOCUS.effects) effect();
+  });
+}
 
 afterEach(cleanup);
 
@@ -57,6 +80,8 @@ function renderHome(
   } = {},
 ) {
   const onOpenModule = vi.fn();
+  const onOpenNotifications = vi.fn();
+  const onOpenMarkRequest = vi.fn();
   const view = renderThemed(
     <WorkerHomeScreen
       deps={h.deps}
@@ -65,11 +90,13 @@ function renderHome(
       profile={PROFILE}
       offline={options.offline ?? false}
       onOpenModule={onOpenModule}
+      onOpenNotifications={onOpenNotifications}
+      onOpenMarkRequest={onOpenMarkRequest}
       now={() => options.now ?? NOW}
     />,
     options.scheme,
   );
-  return { ...view, onOpenModule };
+  return { ...view, onOpenModule, onOpenNotifications, onOpenMarkRequest };
 }
 
 describe('WorkerHomeScreen (R6.4–R6.7)', () => {
@@ -280,6 +307,112 @@ describe('WorkerHomeScreen (R6.4–R6.7)', () => {
       await waitFor(() => expect(onOpenModule).toHaveBeenCalledWith('PAY'));
       cleanup();
     }
+  });
+
+  it('an attendance-request decision banner opens Mark request; a leave decision opens Leave (team-app-fixes R2.2)', async () => {
+    const rows = [
+      notification('n1', 'Your request for 11 May was approved', 'ATTENDANCE_REQUEST_APPROVED'),
+      notification('n2', 'Your leave was approved', 'LEAVE_APPROVED'),
+    ];
+    const h = harness({ unread: rows });
+    h.account.notifications.mockResolvedValue({ items: rows, unread: rows.length });
+    const { onOpenModule, onOpenMarkRequest } = renderHome(h);
+    fireEvent.click(await screen.findByTestId('home-banners-n1'));
+    await waitFor(() => expect(onOpenMarkRequest).toHaveBeenCalledTimes(1));
+    fireEvent.click(await screen.findByTestId('home-banners-n2'));
+    await waitFor(() => expect(onOpenModule).toHaveBeenCalledWith('LEAVE'));
+  });
+
+  it('the bell sits in the header band with a red unread count and opens Notifications (team-app-fixes R2.1)', async () => {
+    const rows = [
+      notification('n1', 'Your payslip is ready', 'PAYSLIP_READY'),
+      notification('n2', 'Notice: Shop closed on Sunday', 'NOTICE'),
+      {
+        ...notification('n3', 'Sri Ganesh Stores accepted you', 'JOIN_REQUEST_APPROVED'),
+        read: true,
+      },
+    ];
+    const h = harness({ unread: rows });
+    h.account.notifications.mockResolvedValue({ items: rows, unread: 2 });
+    const { onOpenNotifications } = renderHome(h);
+    const bell = await screen.findByRole('button', { name: 'Notifications, 2 unread' });
+    expect(screen.getByTestId('home-header').contains(bell)).toBe(true);
+    const badge = screen.getByTestId('home-bell-badge');
+    expect(badge.textContent).toBe('2');
+    expect(tokenNameOf(TOKENS.light, styleOf(badge).backgroundColor)).toContain('danger');
+    fireEvent.click(bell);
+    expect(onOpenNotifications).toHaveBeenCalledTimes(1);
+  });
+
+  it('the bell has no badge at 0 and says "9+" above 9 (team-app-fixes R2.1)', async () => {
+    const h = harness();
+    renderHome(h);
+    expect(await screen.findByRole('button', { name: 'Notifications' })).toBeTruthy();
+    expect(screen.queryByTestId('home-bell-badge')).toBeNull();
+    cleanup();
+
+    const many = Array.from({ length: 12 }, (_, i) =>
+      notification(`n${i}`, `Notice ${i}`, 'NOTICE'),
+    );
+    const h2 = harness({ unread: many });
+    h2.account.notifications.mockResolvedValue({ items: many, unread: 12 });
+    renderHome(h2);
+    expect((await screen.findByTestId('home-bell-badge')).textContent).toBe('9+');
+    expect(screen.getByRole('button', { name: 'Notifications, 12 unread' })).toBeTruthy();
+  });
+
+  it('the count is read again each time Home is shown again (team-app-fixes R2.4)', async () => {
+    const rows = [notification('n1', 'Your payslip is ready', 'PAYSLIP_READY')];
+    const h = harness({ unread: rows });
+    h.account.notifications.mockResolvedValue({ items: rows, unread: 1 });
+    renderHome(h);
+    expect((await screen.findByTestId('home-bell-badge')).textContent).toBe('1');
+    expect(h.account.notifications).toHaveBeenCalledTimes(1);
+
+    // Marked read elsewhere (the Notifications list): back on Home the server says 0.
+    h.account.notifications.mockResolvedValue({ items: [{ ...rows[0], read: true }], unread: 0 });
+    refocus();
+    await waitFor(() => expect(screen.queryByTestId('home-bell-badge')).toBeNull());
+    expect(h.account.notifications).toHaveBeenCalledTimes(2);
+  });
+
+  it('the Notices tile carries the unread notices; opening one elsewhere lowers it at once (team-app-fixes R3)', async () => {
+    const h = harness();
+    const notice = (id: string, read: boolean) => ({
+      id,
+      title: `Notice ${id}`,
+      body: 'Text',
+      important: false,
+      createdAt: '2025-05-12T05:30:00Z',
+      read,
+    });
+    h.account.notices.mockResolvedValue([
+      notice('a', false),
+      notice('b', false),
+      notice('c', true),
+    ]);
+    renderHome(h, { state: { ...ACTIVE, modules: ['ATTENDANCE', 'NOTICES'] } });
+    const badge = await screen.findByTestId('home-module-notices-badge');
+    expect(badge.textContent).toBe('2');
+    expect(screen.getByTestId('home-module-notices').getAttribute('aria-label')).toBe(
+      'Notices. 2 unread',
+    );
+    // The Notices screen opened one: the same store, lowered at once.
+    act(() => h.unreadNotices.setFrom([notice('a', true), notice('b', false)]));
+    expect(screen.getByTestId('home-module-notices-badge').textContent).toBe('1');
+    act(() => h.unreadNotices.set(0));
+    expect(screen.queryByTestId('home-module-notices-badge')).toBeNull();
+  });
+
+  it('does not read notices when the shop has no Notices module, or offline', async () => {
+    const h = harness();
+    renderHome(h);
+    await screen.findByTestId('home-module-attendance');
+    expect(h.account.notices).not.toHaveBeenCalled();
+    cleanup();
+    renderHome(h, { state: { ...ACTIVE, modules: ['NOTICES'] }, offline: true });
+    await screen.findByTestId('home-module-notices');
+    expect(h.account.notices).not.toHaveBeenCalled();
   });
 
   it('has no primary button: the Attendance tile is the primary action (R6.4, R12.5)', () => {

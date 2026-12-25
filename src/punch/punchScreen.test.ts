@@ -46,38 +46,31 @@ describe('statusLineFor (R7.11)', () => {
     expect(statusLineFor(null, NO_QUEUE, NOW)).toBe('Not checked in yet');
     expect(
       statusLineFor(
-        { ...ME, today: '2025-04-02', todayIn: '09:12', todayOut: '18:05', nextDirection: 'IN' },
+        { ...ME, today: '2025-04-02', todayIn: '09:12', todayOut: '18:05', nextDirection: 'OUT' },
         NO_QUEUE,
         NOW,
       ),
     ).toBe('Not checked in yet');
   });
 
-  it('"In since 09:12" after the first IN, and again when the last punch is another IN', () => {
+  it('"In since 09:12" after the first IN, before any check-out', () => {
     expect(statusLineFor({ ...ME, todayIn: '09:12', nextDirection: 'OUT' }, NO_QUEUE, NOW)).toBe(
       'In since 09:12',
     );
-    // IN 09:12, OUT (unknown), IN 14:00: the next direction is OUT, no closing OUT is known.
-    expect(
-      statusLineFor(
-        { ...ME, todayIn: '09:12', todayOut: '14:00', nextDirection: 'OUT' },
-        NO_QUEUE,
-        NOW,
-      ),
-    ).toBe('In since 09:12');
   });
 
-  it('"Done for today · 8 h 05 m" when an OUT closed the day: last OUT − first IN, floored', () => {
+  it('"Done for today · 8 h 05 m" once the day has a check-out: last OUT − first IN, floored', () => {
+    // What the server sends after a check-out: the next direction stays OUT (team-app-fixes R6).
     expect(
       statusLineFor(
-        { ...ME, todayIn: '09:12', todayOut: '17:17', nextDirection: 'IN' },
+        { ...ME, todayIn: '09:12', todayOut: '17:17', nextDirection: 'OUT' },
         NO_QUEUE,
         NOW,
       ),
     ).toBe('Done for today · 8 h 05 m');
     expect(
       statusLineFor(
-        { ...ME, todayIn: '09:00', todayOut: '09:00', nextDirection: 'IN' },
+        { ...ME, todayIn: '09:00', todayOut: '09:00', nextDirection: 'OUT' },
         NO_QUEUE,
         NOW,
       ),
@@ -129,18 +122,19 @@ describe('workedDuration and todayRows (R7.11, R7.12)', () => {
     expect(todayRows([OUT('08:00'), IN('09:00')])).toEqual([{ in: '09:00', out: null }]);
   });
 
-  it('todayPunchesOf reads the /me answer: first IN, then the last punch by the next direction', () => {
+  it('todayPunchesOf reads the /me answer with the server\u2019s directions: first IN, then the last punch as OUT', () => {
     expect(todayPunchesOf(null)).toEqual([]);
     expect(todayPunchesOf(ME)).toEqual([]);
     expect(todayPunchesOf({ ...ME, todayIn: '09:12', nextDirection: 'OUT' })).toEqual([
       IN('09:12'),
     ]);
+    // After a check-out the server still says OUT next; the last punch is an OUT, never a second IN.
     expect(
-      todayPunchesOf({ ...ME, todayIn: '09:12', todayOut: '18:05', nextDirection: 'IN' }),
+      todayPunchesOf({ ...ME, todayIn: '09:12', todayOut: '18:05', nextDirection: 'OUT' }),
     ).toEqual([IN('09:12'), OUT('18:05')]);
     expect(
       todayPunchesOf({ ...ME, todayIn: '09:12', todayOut: '14:00', nextDirection: 'OUT' }),
-    ).toEqual([IN('09:12'), IN('14:00')]);
+    ).toEqual([IN('09:12'), OUT('14:00')]);
   });
 
   it('minutesOf parses HH:mm and HH:mm:ss and rejects anything else', () => {

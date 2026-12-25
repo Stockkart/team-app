@@ -21,7 +21,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
 import { AppText } from './AppText';
 import { SCREEN_PADDING } from './layout';
-import { TopBar } from './TopBar';
+import { TopBar, type TopBarAction } from './TopBar';
 
 export interface ScreenProps {
   title?: string;
@@ -35,6 +35,8 @@ export interface ScreenProps {
   onBack?: () => void;
   /** The back arrow's test id. */
   backTestID?: string;
+  /** An icon button at the right of the top bar (needs `onBack`). */
+  action?: TopBarAction;
   testID?: string;
   children?: ReactNode;
 }
@@ -46,6 +48,7 @@ export function Screen({
   footer,
   onBack,
   backTestID,
+  action,
   testID,
   children,
 }: ScreenProps) {
@@ -55,6 +58,7 @@ export function Screen({
     <TopBar
       title={title}
       onBack={onBack}
+      action={action}
       backTestID={backTestID}
       testID={testID ? `${testID}-top-bar` : undefined}
     />

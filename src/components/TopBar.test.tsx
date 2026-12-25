@@ -56,3 +56,29 @@ describe('Screen with onBack: the top bar (team-app-ux U1)', () => {
     expect(screen.getByRole('heading').textContent).toBe('Home');
   });
 });
+
+describe('TopBar action (team-app-fixes R5)', () => {
+  it.each(SCHEMES)(
+    'in %s: a 48 dp icon button at the right of the bar, read by its label',
+    (scheme) => {
+      const onPress = vi.fn();
+      renderThemed(
+        <Screen
+          title="My pay"
+          onBack={vi.fn()}
+          action={{ icon: 'eye', label: 'Hide them', onPress, testID: 'eye' }}
+          testID="s"
+        />,
+        scheme,
+      );
+      const bar = screen.getByTestId('s-top-bar');
+      const button = screen.getByRole('button', { name: 'Hide them' });
+      expect(bar.contains(button)).toBe(true);
+      expect(styleOf(button)).toMatchObject({ width: MIN_TOUCH, height: MIN_TOUCH });
+      // After the back arrow and the title.
+      expect(bar.lastElementChild).toBe(button);
+      fireEvent.click(button);
+      expect(onPress).toHaveBeenCalledTimes(1);
+    },
+  );
+});

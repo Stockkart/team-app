@@ -1,10 +1,11 @@
 /**
  * The Notices module (team-app-requests-notices R3.3): the notices the owner or a manager sent to
  * this worker, newest first, with an important one not read yet kept at the top. Unread ones are
- * marked **New**; opening one shows the whole text and marks it read (on the web's read count
- * too, and its Home banner goes). Everything comes from the account client
- * (`/hr/worker/notices/**`); nothing is kept on the phone, so offline the list says it cannot
- * reach Stockkart. Placeholder rows pulse while it loads (team-app-ux U2).
+ * marked **New** and counted in the header ("2 unread"); opening one shows the whole text and
+ * marks it read (on the web's read count too, and its Home banner goes), and both the header and
+ * Home's Notices badge (`deps.unreadNotices`, team-app-fixes R3) drop at once. Everything comes
+ * from the account client (`/hr/worker/notices/**`); nothing is kept on the phone, so offline the
+ * list says it cannot reach Stockkart. Placeholder rows pulse while it loads (team-app-ux U2).
  *
  * Two views in one route: the list, and one notice (the top bar's back arrow returns to the
  * list). Errors: a 401 goes to the shell first (`shell.handleError`, R9.3).
@@ -29,6 +30,7 @@ import {
 import { kolkataDate, kolkataTime, parseInstant } from '../history/kolkataDates';
 import { t } from '../i18n';
 import { displayDate } from '../punch/kolkata';
+import { unreadNoticeCount } from '../state/UnreadNotices';
 import { useTheme } from '../theme';
 
 export interface NoticesModuleProps extends ShellScreenProps {
@@ -72,6 +74,7 @@ export function NoticesModule({ deps, shell, onBack }: NoticesModuleProps) {
   const load = useCallback(async () => {
     try {
       const answer = await deps.account.notices();
+      deps.unreadNotices.setFrom(answer);
       if (live.current) {
         setItems(answer);
         setError(null);
@@ -81,7 +84,7 @@ export function NoticesModule({ deps, shell, onBack }: NoticesModuleProps) {
         setError(accountErrorText(e, t('notices.notReachable')));
       }
     }
-  }, [deps.account, shell]);
+  }, [deps.account, deps.unreadNotices, shell]);
 
   useEffect(() => {
     void load();
@@ -94,12 +97,14 @@ export function NoticesModule({ deps, shell, onBack }: NoticesModuleProps) {
         return;
       }
       // Shown as read at once; the server call is best effort (the next load corrects it).
-      setItems((list) => list?.map((x) => (x.id === n.id ? { ...x, read: true } : x)) ?? list);
+      const next = (items ?? []).map((x) => (x.id === n.id ? { ...x, read: true } : x));
+      setItems(next);
+      deps.unreadNotices.setFrom(next);
       deps.account.readNotice(n.id).catch((e: unknown) => {
         shell.handleError(e);
       });
     },
-    [deps.account, shell],
+    [deps.account, deps.unreadNotices, items, shell],
   );
 
   const opened = openId ? items?.find((n) => n.id === openId) : undefined;
@@ -136,6 +141,7 @@ export function NoticesModule({ deps, shell, onBack }: NoticesModuleProps) {
   }
 
   const ordered = items ? noticeOrder(items) : [];
+  const unread = items ? unreadNoticeCount(items) : 0;
   return (
     <Screen
       title={t('notices.title')}
@@ -148,6 +154,16 @@ export function NoticesModule({ deps, shell, onBack }: NoticesModuleProps) {
         <View style={{ marginBottom: tokens.space.md }}>
           <StatusCard title={error} tone="warning" testID="notices-error" />
         </View>
+      ) : null}
+      {unread > 0 ? (
+        <AppText
+          variant="secondary"
+          color="textSecondary"
+          style={{ marginBottom: tokens.space.sm }}
+          testID="notices-unread"
+        >
+          {t('notices.unreadCount', { count: unread })}
+        </AppText>
       ) : null}
       {items === null && !error ? <SkeletonList rows={3} testID="notices-loading" /> : null}
       {items && items.length === 0 ? (

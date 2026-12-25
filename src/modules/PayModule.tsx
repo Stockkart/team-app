@@ -1,17 +1,20 @@
 /**
  * My pay (team-app-pay): the worker's own pay, read from the account client (`/hr/worker/pay`
- * and `/hr/worker/payslips/**`); nothing is kept on the phone.
+ * and `/hr/worker/payslips/**`). The payslips last opened are kept on the phone
+ * (`deps.payslipCache`) so they open at once and are then refreshed (team-app-fixes R4.2).
  *
  * - **Home of My pay**: the month under review with "Something wrong?" (A6), the days so far this
  *   salary month (A5, no amounts), the payslips (A2), the salary and its split, PF / ESI /
  *   professional tax with the UAN and ESI number and links to the EPFO and ESIC sites (A4, D8),
  *   and the advance (A4).
- * - **A payslip**: days, earnings, deductions, what the shop pays on top, net pay, payment, and
- *   "Download payslip" (the PDF through `deps.payslipFiles`, A2.3).
+ * - **A payslip**: every line of the PDF: period, days, earnings, deductions, what the shop pays
+ *   on top, net pay, payment, the advance left, UAN and ESI number; and "Share PDF" (downloaded
+ *   once per payslip through `deps.payslipFiles`, then the share sheet, A2.3, R4.3).
  * - **The advance statement** and **Something wrong?** (a note to the payroll people, A6.2).
  *
- * Amounts show as ₹ •••• until "Show amounts" is tapped and hide again when My pay is left
- * (A7). One route, several views; the top bar's back arrow returns to My pay's home.
+ * Amounts are shown by default; the eye in the top bar hides them as ₹ •••• and shows them again,
+ * and the choice is kept on the phone (`authStore.hideAmounts`, team-app-fixes R5). One route,
+ * several views; the top bar's back arrow returns to My pay's home.
  */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
@@ -41,8 +44,8 @@ import {
   SecondaryButton,
   SkeletonList,
   StatusCard,
-  TextButton,
   monthTitle,
+  type TopBarAction,
 } from '../components';
 import { t } from '../i18n';
 import { dayCount, shownInr } from '../pay/money';
@@ -109,7 +112,9 @@ export function methodText(method: string | null | undefined): string {
 
 export function PayModule({ deps, shell, onBack }: PayModuleProps) {
   const [view, setView] = useState<PayView>({ kind: 'home' });
-  const [show, setShow] = useState(false);
+  // null while the stored choice is read; amounts stay masked for that moment.
+  const [hidden, setHidden] = useState<boolean | null>(null);
+  const show = hidden === false;
   const [pay, setPay] = useState<WorkerPayResponse | null>(null);
   const [slips, setSlips] = useState<WorkerPayslipSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -141,13 +146,27 @@ export function PayModule({ deps, shell, onBack }: PayModuleProps) {
     void load();
   }, [load]);
 
-  const toggle = (
-    <TextButton
-      label={show ? t('pay.hideAmounts') : t('pay.showAmounts')}
-      onPress={() => setShow((v) => !v)}
-      testID="pay-toggle-amounts"
-    />
-  );
+  useEffect(() => {
+    deps.authStore.hideAmounts().then(
+      (stored) => {
+        if (live.current) setHidden((current) => current ?? stored);
+      },
+      () => {
+        if (live.current) setHidden((current) => current ?? false);
+      },
+    );
+  }, [deps.authStore]);
+
+  const toggle: TopBarAction = {
+    icon: show ? 'eye' : 'eyeOff',
+    label: show ? t('pay.hideAmounts') : t('pay.showAmounts'),
+    onPress: () => {
+      const hide = show;
+      setHidden(hide);
+      deps.authStore.setHideAmounts(hide).catch(() => undefined);
+    },
+    testID: 'pay-toggle-amounts',
+  };
   const home = () => setView({ kind: 'home' });
 
   if (view.kind === 'slip') {
@@ -181,8 +200,14 @@ export function PayModule({ deps, shell, onBack }: PayModuleProps) {
   }
 
   return (
-    <Screen title={t('pay.title')} scroll onBack={onBack} backTestID="pay-back" testID="screen-pay">
-      <Section>{toggle}</Section>
+    <Screen
+      title={t('pay.title')}
+      scroll
+      onBack={onBack}
+      backTestID="pay-back"
+      action={toggle}
+      testID="screen-pay"
+    >
       {error ? (
         <Section>
           <StatusCard title={error} tone="warning" testID="pay-error" />
@@ -359,7 +384,7 @@ export function PayModule({ deps, shell, onBack }: PayModuleProps) {
 interface PayslipViewProps extends ShellScreenProps {
   lineId: string;
   show: boolean;
-  toggle: ReactNode;
+  toggle: TopBarAction;
   onBack: () => void;
 }
 
@@ -376,37 +401,60 @@ function PayslipView({ deps, shell, lineId, show, toggle, onBack }: PayslipViewP
   );
 
   useEffect(() => {
+    // The copy on the phone first (R4.2), then the server's answer replaces it.
+    let answered = false;
+    deps.payslipCache.get(lineId).then(
+      (cached) => {
+        if (cached && !answered && live.current) setSlip(cached);
+      },
+      () => undefined,
+    );
     deps.account
       .payslip(lineId)
       .then((answer) => {
-        if (live.current) setSlip(answer);
+        answered = true;
+        if (live.current) {
+          setSlip(answer);
+          setError(null);
+        }
+        deps.payslipCache.put(answer).catch(() => undefined);
       })
       .catch((e: unknown) => {
+        answered = true;
         if (!shell.handleError(e) && live.current) {
           setError(accountErrorText(e, t('pay.notReachable')));
         }
       });
-  }, [deps.account, lineId, shell]);
+  }, [deps.account, deps.payslipCache, lineId, shell]);
 
-  const download = useCallback(async () => {
+  const share = useCallback(async () => {
     if (!slip || busy) return;
     setBusy(true);
     setError(null);
     try {
-      const source = await deps.account.payslipPdfSource(slip.lineId);
-      await deps.payslipFiles.saveAndShare(
-        source.uri,
-        source.headers,
+      // Keyed by status too: a PDF saved before the salary was paid has no payment line.
+      await deps.payslipFiles.share(
+        `${slip.lineId}-${slip.paymentStatus}`,
         `payslip-${slip.period}.pdf`,
+        () => deps.account.payslipPdfSource(slip.lineId),
       );
     } catch (e) {
       if (!shell.handleError(e) && live.current) {
-        setError(t('pay.slipDownloadFailed'));
+        setError(t('pay.slipShareFailed'));
       }
     } finally {
       if (live.current) setBusy(false);
     }
   }, [busy, deps.account, deps.payslipFiles, shell, slip]);
+
+  const days = slip?.dayCounts
+    ? [
+        ...(slip.dayCounts.employedDays != null
+          ? [{ label: t('pay.dayEmployed'), value: dayCount(slip.dayCounts.employedDays) }]
+          : []),
+        ...dayRows(slip.dayCounts),
+      ]
+    : [];
 
   const st = slip?.statutory;
   const employer: { label: string; amount: number }[] = st
@@ -425,19 +473,19 @@ function PayslipView({ deps, shell, lineId, show, toggle, onBack }: PayslipViewP
       scroll
       onBack={onBack}
       backTestID="payslip-back"
+      action={toggle}
       footer={
         slip ? (
           <PrimaryButton
-            label={t('pay.slipDownload')}
-            onPress={() => void download()}
+            label={t('pay.slipShare')}
+            onPress={() => void share()}
             loading={busy}
-            testID="payslip-download"
+            testID="payslip-share"
           />
         ) : undefined
       }
       testID="screen-payslip"
     >
-      <Section>{toggle}</Section>
       {error ? (
         <Section>
           <StatusCard title={error} tone="warning" testID="payslip-error" />
@@ -454,8 +502,8 @@ function PayslipView({ deps, shell, lineId, show, toggle, onBack }: PayslipViewP
           {slip.dayCounts ? (
             <Section>
               <Heading text={t('pay.slipDays')} />
-              <ListCard>
-                {dayRows(slip.dayCounts).map((r) => (
+              <ListCard testID="payslip-days">
+                {days.map((r) => (
                   <ListRow
                     key={r.label}
                     label={r.label}
@@ -544,6 +592,18 @@ function PayslipView({ deps, shell, lineId, show, toggle, onBack }: PayslipViewP
               </AppText>
             ) : null}
           </Section>
+          {slip.uan || slip.esiNumber ? (
+            <Section>
+              <ListCard testID="payslip-ids">
+                {slip.uan ? (
+                  <IdRow label={t('pay.uan')} value={slip.uan} last={!slip.esiNumber} />
+                ) : null}
+                {slip.esiNumber ? (
+                  <IdRow label={t('pay.esiNumber')} value={slip.esiNumber} last />
+                ) : null}
+              </ListCard>
+            </Section>
+          ) : null}
         </>
       ) : null}
     </Screen>
@@ -555,7 +615,7 @@ function PayslipView({ deps, shell, lineId, show, toggle, onBack }: PayslipViewP
 interface AdvanceViewProps {
   rows: WorkerAdvanceRow[];
   show: boolean;
-  toggle: ReactNode;
+  toggle: TopBarAction;
   onBack: () => void;
 }
 
@@ -568,9 +628,9 @@ function AdvanceView({ rows, show, toggle, onBack }: AdvanceViewProps) {
       scroll
       onBack={onBack}
       backTestID="advance-back"
+      action={toggle}
       testID="screen-pay-advance"
     >
-      <Section>{toggle}</Section>
       <ListCard testID="pay-advance-rows">
         {ordered.map((r, i) => (
           <ListRow

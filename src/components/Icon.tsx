@@ -6,8 +6,10 @@
  * `info`, `check`, `warning` and `cross` lead a StatusCard or Chip by tone. The screens of the
  * redesign (task 20.3) add `store` (the Join result card), `hourglass` (Waiting), `camera` (the
  * photo picker's badge), `chevron` (list rows), `document` and `lock` (Complete your profile),
- * `arrowIn` and `arrowOut` (History rows); `back` (a chevron pointing left) leads the top bar. Each is `size` dp square in the colour token given
- * (`brand` by default; `contrast.test.ts` measures every token pair an icon is drawn in, 3:1).
+ * `arrowIn` and `arrowOut` (History rows); `back` (a chevron pointing left) leads the top bar;
+ * `eye` and `eyeOff` are My pay's show / hide amounts action. Each is `size` dp square in the
+ * colour token given (`brand` by default; `contrast.test.ts` measures every token pair an icon is
+ * drawn in, 3:1).
  *
  * Icons are decoration: the tile, card or chip that holds one carries the TalkBack label, so the
  * glyph itself is hidden from accessibility.
@@ -35,7 +37,9 @@ export type IconName =
   | 'arrowIn'
   | 'arrowOut'
   | 'calendar'
-  | 'back';
+  | 'back'
+  | 'eye'
+  | 'eyeOff';
 
 export const ICON_NAMES: readonly IconName[] = [
   'fingerprint',
@@ -57,6 +61,8 @@ export const ICON_NAMES: readonly IconName[] = [
   'arrowOut',
   'calendar',
   'back',
+  'eye',
+  'eyeOff',
 ];
 
 export interface IconProps {
@@ -311,6 +317,21 @@ export function Icon({ name, size, color = 'brand', testID }: IconProps) {
       break;
     case 'back':
       glyph = <View style={chevron(size * 0.45, size * 0.36, size / 2, '-135deg')} />;
+      break;
+    case 'eye':
+    case 'eyeOff':
+      glyph = (
+        <>
+          {/* the lids, an almond outline, and the pupil */}
+          <View style={frame(size * 0.92, size * 0.56, size * 0.04, size * 0.22, size * 0.28)} />
+          <View style={{ ...dot(size * 0.26), top: size * 0.37 }} />
+          {name === 'eyeOff' ? (
+            <View
+              style={{ ...bar(size * 1.05, -size * 0.025), transform: [{ rotate: '-45deg' }] }}
+            />
+          ) : null}
+        </>
+      );
       break;
     case 'document':
       glyph = (
