@@ -6,6 +6,11 @@
 // file cannot vouch for the line. "Absent" covers everything the server or the stored state can
 // hold for a missing time: the key left out, `null`, and the empty string. The times are the
 // server's `HH:mm` and must appear in the line exactly as sent.
+//
+// Checked in again after a check-out (team-app-fixes R13: `sessions` end in an open one after at
+// least one complete session, `nextDirection` OUT), the line is "In since HH:mm", the open
+// session's check-in. Without `sessions` (an older server) the three lines above hold whatever
+// `nextDirection` says.
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
@@ -55,6 +60,23 @@ const anyToday: fc.Arbitrary<TodayTimes | null | undefined> = fc.oneof(
   checkedInOnly,
   checkedInAndOut,
 );
+
+/** A check-in again after a check-out: complete sessions, then an open one, as a server sends. */
+const reopened: fc.Arbitrary<TodayTimes> = fc
+  .tuple(fc.array(fc.tuple(clockTime, clockTime), { minLength: 1, maxLength: 4 }), clockTime)
+  .map(([complete, openIn]) => ({
+    in: complete[0][0],
+    out: complete[complete.length - 1][1],
+    nextDirection: 'OUT' as const,
+    sessions: [...complete.map(([i, o]) => ({ in: i, out: o })), { in: openIn, out: null }],
+  }));
+
+/** Any `today` from an older server: no `sessions`, either `nextDirection`. */
+const olderServerToday: fc.Arbitrary<TodayTimes | null | undefined> = fc
+  .tuple(anyToday, fc.constantFrom('IN' as const, 'OUT' as const, undefined))
+  .map(([today, nextDirection]) =>
+    today == null || nextDirection === undefined ? today : { ...today, nextDirection },
+  );
 
 // ---------------------------------------------------------------------------------------------
 // Reference
@@ -123,6 +145,25 @@ describe('Feature: worker-app, Property 15: Home is derived from the state (stat
         const before = today == null ? today : { ...today };
         expect(statusLine(today)).toBe(expectedLine(today));
         expect(today).toEqual(before);
+      }),
+      { numRuns: NUM_RUNS },
+    );
+  });
+
+  it('for any check-in again after a check-out, the line is "In since HH:mm" with the open session\u2019s time (R13)', () => {
+    fc.assert(
+      fc.property(reopened, (today) => {
+        const sessions = today.sessions ?? [];
+        expect(statusLine(today)).toBe(`In since ${sessions[sessions.length - 1].in}`);
+      }),
+      { numRuns: NUM_RUNS },
+    );
+  });
+
+  it('for any today from an older server (no sessions), the line is the R6.5 one whatever nextDirection says', () => {
+    fc.assert(
+      fc.property(olderServerToday, (today) => {
+        expect(statusLine(today)).toBe(expectedLine(today));
       }),
       { numRuns: NUM_RUNS },
     );

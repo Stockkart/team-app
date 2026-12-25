@@ -150,6 +150,7 @@ export const STRINGS_EN = {
   'home.notCheckedIn': 'Not checked in',
   'home.checkedIn': 'Checked in {in}',
   'home.checkedInOut': 'Checked in {in} · out {out}',
+  'home.inSince': 'In since {in}',
   'home.notifications': 'Notifications',
   'home.notificationsUnread': 'Notifications, {count} unread',
   'badge.overMax': '9+',

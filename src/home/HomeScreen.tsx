@@ -11,7 +11,7 @@
  * shown (D10), and a key this version does not know is the "Update the app to use this." tile
  * (R6.6) on a `warningSoft` circle. The Attendance tile is the first and largest and carries
  * today's status inline (`statusLine(state.today)`: "Not checked in" / "Checked in 09:12" /
- * "Checked in 09:12 · out 18:05", R6.5); the other tiles are half width. Each tile's icon circle
+ * "Checked in 09:12 · out 18:05" / "In since 13:48" when checked in again, R6.5); the other tiles are half width. Each tile's icon circle
  * takes the tint its module registers (`brandSoft`, `successSoft`, `accent`, R12.15). Tapping a
  * module tile asks the navigator for its route (`onOpenModule`); the update tile only reveals its
  * line.

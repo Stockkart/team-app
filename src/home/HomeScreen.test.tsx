@@ -234,6 +234,24 @@ describe('WorkerHomeScreen (R6.4–R6.7)', () => {
         '2025-05-12',
       ),
     ).toBe('Checked in 09:12 · out 18:05');
+    // Checked in again after a check-out: the open session, as on the check-in screen.
+    expect(
+      todayLine(
+        {
+          today: {
+            date: '2025-05-12',
+            in: '09:02',
+            out: '13:01',
+            nextDirection: 'OUT',
+            sessions: [
+              { in: '09:02', out: '13:01' },
+              { in: '13:48', out: null },
+            ],
+          },
+        },
+        '2025-05-12',
+      ),
+    ).toBe('In since 13:48');
     expect(todayLine({ today: undefined }, '2025-05-12')).toBe(STRINGS_EN['home.notCheckedIn']);
     // Stored yesterday, opened today without network: yesterday's times are not today's.
     expect(
