@@ -322,8 +322,16 @@ export function Icon({ name, size, color = 'brand', testID }: IconProps) {
     case 'eyeOff':
       glyph = (
         <>
-          {/* the lids, an almond outline, and the pupil */}
-          <View style={frame(size * 0.92, size * 0.56, size * 0.04, size * 0.22, size * 0.28)} />
+          {/* the lids: a leaf (two opposite corners fully rounded) turned 45° into an almond */}
+          <View
+            style={{
+              ...frame(size * 0.6, size * 0.6, size * 0.2, size * 0.2, 0),
+              borderTopLeftRadius: size * 0.6,
+              borderBottomRightRadius: size * 0.6,
+              transform: [{ rotate: '45deg' }],
+            }}
+          />
+          {/* the pupil */}
           <View style={{ ...dot(size * 0.26), top: size * 0.37 }} />
           {name === 'eyeOff' ? (
             <View
