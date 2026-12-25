@@ -11,7 +11,7 @@
  * Nothing here can carry a token, photo bytes, pay, bank or UPI details, an Aadhaar or PAN number
  * (R8.9, R11.2): the photo travels as a URL the client fetches with its own session.
  */
-import type { PairingState, PunchDirection } from './types.js';
+import type { AttendanceSession, PairingState, PunchDirection } from './types.js';
 
 // ── Enums (string-literal unions of the backend constants) ───────────────────
 
@@ -212,9 +212,14 @@ export interface WorkerToday {
   date: string;
   /** HH:mm of the first counted punch today; null = "Not checked in". */
   in?: string | null;
-  /** HH:mm of the last counted punch today when there are two or more. */
+  /** HH:mm of the last check-out today (the last even-numbered counted punch). */
   out?: string | null;
+  /** IN when today has an even number of counted punches (none included), OUT when odd. */
   nextDirection: PunchDirection;
+  /** Today's sessions, oldest first; `[]` when no punch today (team-app-fixes R13.7). */
+  sessions?: AttendanceSession[] | null;
+  /** Σ (out − in) over today's complete sessions after the break rule; null = none complete. */
+  workedMinutes?: number | null;
 }
 
 /** `WorkerStateResponse.notifications`: the banner stack (R10.1). */

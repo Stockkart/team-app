@@ -5,6 +5,8 @@
  * Dates are `yyyy-MM-dd`, times `HH:mm` (Asia/Kolkata).
  */
 
+import type { AttendanceSession } from './types.js';
+
 /** `AttendanceRequestStatus`. */
 export type AttendanceRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN';
 
@@ -34,6 +36,13 @@ export interface AttendanceRequestResponse {
   /** The times a manager approved; set only when APPROVED. */
   approvedCheckIn?: string | null;
   approvedCheckOut?: string | null;
+  /**
+   * Several sessions asked for (team-app-fixes R13.6); null for a single-pair request, then read
+   * `checkIn` / `checkOut`. With sessions, `checkIn` = first in and `checkOut` = last out.
+   */
+  sessions?: AttendanceSession[] | null;
+  /** The sessions a manager approved; null for a single-pair approval. */
+  approvedSessions?: AttendanceSession[] | null;
   decisionNote?: string | null;
   decidedAt?: string | null;
   createdAt?: string | null;
@@ -46,6 +55,11 @@ export interface CreateAttendanceRequestRequest {
   checkOut?: string | null;
   reason: AttendanceRequestReason;
   note?: string | null;
+  /**
+   * 1–10 sessions instead of one pair; when sent, `checkIn` / `checkOut` are ignored. Only the last
+   * may lack `out`; each time at least 5 minutes after the one before.
+   */
+  sessions?: AttendanceSession[] | null;
 }
 
 /** `POST /hr/attendance-requests/{id}/approve|reject` body. */
@@ -54,6 +68,8 @@ export interface DecideAttendanceRequestRequest {
   checkIn?: string | null;
   checkOut?: string | null;
   note?: string | null;
+  /** Approve only: sessions to mark instead of the asked ones; wins over `checkIn` / `checkOut`. */
+  sessions?: AttendanceSession[] | null;
 }
 
 /** `GET /hr/attendance-requests` (web). */

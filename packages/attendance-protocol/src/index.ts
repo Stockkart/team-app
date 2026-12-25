@@ -10,6 +10,7 @@ export type {
   AppPunchRequest,
   AppPunchResponse,
   AppStatusResponse,
+  AttendanceSession,
   AttendanceSource,
   ClaimPairingRequest,
   ClaimPairingResponse,
@@ -196,6 +197,9 @@ export {
   workerRefusalText,
 } from './worker-messages.js';
 export type { WorkerErrorCode } from './worker-messages.js';
+
+export { sessionsFromPunches, sessionsWorkedMinutes } from './sessions.js';
+export type { SessionPunch } from './sessions.js';
 
 export { PHONE_COUNTRY_CODE, PHONE_LOCAL_DIGITS, isValidPhone, normalisePhone } from './phone.js';
 
