@@ -1,22 +1,22 @@
 /**
  * Check-in sessions of a day (team-app-fixes R13), the client half of the backend `DaySessions`
- * rule: counted punches alternate IN, OUT, IN, OUT, so a day's counted punches, oldest first, pair
- * into sessions `[1st, 2nd], [3rd, 4th], …`; a trailing single punch is an open session. The worked
+ * rule: punches alternate IN, OUT, IN, OUT and every punch counts, so a day's punches, oldest
+ * first, pair into sessions `[1st, 2nd], [3rd, 4th], …`; a trailing single punch is an open session. The worked
  * total here is Σ (out − in) over complete sessions, without the break rule (the punch history has
  * no break settings; the registers and the today answers apply it on the server).
  */
 import type { AttendanceSession, PunchResponse } from './types.js';
 
 /** The fields of a stored punch the pairing reads. */
-export type SessionPunch = Pick<PunchResponse, 'at' | 'time' | 'counted'>;
+export type SessionPunch = Pick<PunchResponse, 'at' | 'time'>;
 
 /**
- * One day's punches → its sessions, oldest first. Punches with `counted: false` (duplicates) and
- * punches without a `time` are left out; the order is by `at`, whatever order the list came in.
+ * One day's punches → its sessions, oldest first. Punches without a `time` are left out; the order
+ * is by `at`, whatever order the list came in.
  */
 export function sessionsFromPunches(punches: readonly SessionPunch[]): AttendanceSession[] {
   const times = punches
-    .filter((p) => p.counted !== false && p.time != null && p.time.length > 0)
+    .filter((p) => p.time != null && p.time.length > 0)
     .map((p, index) => ({ time: p.time as string, at: Date.parse(p.at), index }))
     .sort((a, b) => a.at - b.at || a.index - b.index)
     .map((p) => p.time);

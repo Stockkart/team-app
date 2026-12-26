@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   ASK_MANAGER_TO_MARK,
-  DUPLICATE_SENTENCE,
   FLAG_SENTENCES,
   PHONE_REPLACED,
   PHONE_REPLACED_BY_ANOTHER,
@@ -112,9 +111,6 @@ describe('confirmation screen (R4.7, R4.8)', () => {
       expect(flagSentence(flag)).toBe(sentence);
     }
     expect(flagSentence('SOME_NEW_FLAG')).toBe('Some new flag — your manager will see this');
-    expect(DUPLICATE_SENTENCE).toBe(
-      "This is a duplicate of your earlier punch, so today's times did not change",
-    );
   });
 });
 

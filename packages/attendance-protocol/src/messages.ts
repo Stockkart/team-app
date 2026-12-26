@@ -135,10 +135,6 @@ export function flagSentence(flag: PunchFlag | string): string {
   return `${words.charAt(0).toUpperCase()}${words.slice(1)}${FLAG_SUFFIX}`;
 }
 
-/** Added under the confirmation when the punch is a duplicate of an earlier one (R4.8). */
-export const DUPLICATE_SENTENCE =
-  "This is a duplicate of your earlier punch, so today's times did not change";
-
 // --- messages the app decides itself ---
 
 /** R4.2d, R5.5: biometric failed, cancelled or locked out; nothing stored or sent. */

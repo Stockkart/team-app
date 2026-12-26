@@ -57,7 +57,7 @@ export interface CreateAttendanceRequestRequest {
   note?: string | null;
   /**
    * 1–10 sessions instead of one pair; when sent, `checkIn` / `checkOut` are ignored. Only the last
-   * may lack `out`; each time at least 5 minutes after the one before.
+   * may lack `out`; each time later than the one before (no minimum gap).
    */
   sessions?: AttendanceSession[] | null;
 }

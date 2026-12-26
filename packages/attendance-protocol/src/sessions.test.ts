@@ -4,12 +4,12 @@ import { sessionsFromPunches, sessionsWorkedMinutes, type SessionPunch } from '.
 import type { AppPunchResponse, AppStatusResponse } from './types.js';
 import type { WorkerToday } from './worker.types.js';
 
-function punch(time: string, counted = true): SessionPunch {
-  return { at: `2026-12-26T${time}:00+05:30`, time, counted };
+function punch(time: string): SessionPunch {
+  return { at: `2026-12-26T${time}:00+05:30`, time };
 }
 
 describe('sessionsFromPunches (team-app-fixes R13.7, wave-3 contract 2.4)', () => {
-  it('pairs the counted punches oldest first and leaves a trailing punch open', () => {
+  it('pairs the punches oldest first and leaves a trailing punch open', () => {
     const newestFirst = [punch('13:48'), punch('13:01'), punch('09:02')];
     expect(sessionsFromPunches(newestFirst)).toEqual([
       { in: '09:02', out: '13:01' },
@@ -17,19 +17,16 @@ describe('sessionsFromPunches (team-app-fixes R13.7, wave-3 contract 2.4)', () =
     ]);
   });
 
-  it('skips duplicates (counted: false) and punches without a time', () => {
+  it('keeps a punch minutes after the one before and skips punches without a time', () => {
     const punches: SessionPunch[] = [
       punch('09:02'),
-      punch('09:04', false),
-      { at: '2026-12-26T05:00:00Z', time: null, counted: true },
+      punch('09:04'),
+      { at: '2026-12-26T05:00:00Z', time: null },
       punch('18:10'),
     ];
-    expect(sessionsFromPunches(punches)).toEqual([{ in: '09:02', out: '18:10' }]);
-  });
-
-  it('reads a missing counted flag as counted', () => {
-    expect(sessionsFromPunches([{ at: '2026-12-26T03:30:00Z', time: '09:00' }])).toEqual([
-      { in: '09:00', out: null },
+    expect(sessionsFromPunches(punches)).toEqual([
+      { in: '09:02', out: '09:04' },
+      { in: '18:10', out: null },
     ]);
   });
 

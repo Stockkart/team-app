@@ -69,7 +69,7 @@ export type PairingState = 'NOT_PAIRED' | 'PAIRED';
 export type ConsentKind = 'RECONSENT_REQUIRED' | 'WORDING_ONLY';
 
 /** Backend `AppPunchResponse.outcome`. */
-export type AppPunchOutcome = 'STORED' | 'DUPLICATE' | 'REPLAYED';
+export type AppPunchOutcome = 'STORED' | 'REPLAYED';
 
 // ── Pairing handshake: claim → complete | abandon (design DD7) ───────────────
 
@@ -199,13 +199,13 @@ export interface AppStatusResponse {
   /** Why not, in plain words; null when `canPunch`. */
   reason?: string | null;
   /**
-   * IN when today has an even number of counted punches (none included), OUT when odd: punches
-   * alternate IN, OUT, IN, OUT (team-app-fixes R13.1).
+   * IN when today has an even number of punches (none included), OUT when odd: punches alternate
+   * IN, OUT, IN, OUT, and every punch counts (team-app-fixes R13.1).
    */
   nextDirection: PunchDirection;
-  /** HH:mm of the first counted punch today; null = none. */
+  /** HH:mm of the first punch today; null = none. */
   todayIn?: string | null;
-  /** HH:mm of the last check-out today (the last even-numbered counted punch); null = none. */
+  /** HH:mm of the last check-out today (the last even-numbered punch); null = none. */
   todayOut?: string | null;
   /** Today's sessions, oldest first; `[]` when no punch today (R13.7). */
   todaySessions?: AttendanceSession[] | null;
@@ -251,8 +251,8 @@ export interface AppPunchRequest extends AppPunchFields {
 export interface AppPunchResponse {
   outcome: AppPunchOutcome;
   /**
-   * Decided by the server: the punch's place among the day's counted punches (1st, 3rd, … IN;
-   * 2nd, 4th, … OUT). A duplicate repeats the punch it falls on. Any phone-sent direction is ignored.
+   * Decided by the server: the punch's place among the day's punches (1st, 3rd, … IN; 2nd, 4th, …
+   * OUT). Any phone-sent direction is ignored.
    */
   direction: PunchDirection;
   /** ISO instant: server time for an online punch, the phone's time for an offline one (R4.4, R6.9). */
@@ -260,7 +260,7 @@ export interface AppPunchResponse {
   /** HH:mm of `at`, Asia/Kolkata. */
   atLocal: string;
   flags: PunchFlag[];
-  /** true = within 5 minutes of a counted punch; today's times did not change (R4.8). */
+  /** Always false: every punch counts (team-app-fixes R13.1); sent for older app versions. */
   duplicate: boolean;
   todayIn?: string | null;
   todayOut?: string | null;
@@ -285,13 +285,13 @@ export interface PunchResponse {
   /** yyyy-MM-dd. */
   localDate?: string | null;
   source: PunchSource;
-  /** The punch's place among its day's counted punches (1st, 3rd, … IN), not the stored value. */
+  /** The punch's place among its day's punches (1st, 3rd, … IN), not the stored value. */
   direction: PunchDirection;
   /** Whole metres from the shop; null when the location check was off or no location given. */
   distanceMetres?: number | null;
   accuracyMetres?: number | null;
   flags?: PunchFlag[] | null;
-  /** false = within 5 minutes of the previous counted punch, so it does not count. */
+  /** Always true: every punch counts (team-app-fixes R13.1); sent for older clients. */
   counted?: boolean | null;
   /** Attendance app punches only: the phone model recorded at pairing (R8.6); null for My HR. */
   deviceModel?: string | null;

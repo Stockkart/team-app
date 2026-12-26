@@ -13,7 +13,7 @@ function hhmm(minute: number): string {
   return `${h < 10 ? '0' : ''}${h}:${m < 10 ? '0' : ''}${m}`;
 }
 
-/** Strictly increasing minutes of one day, as counted punches. */
+/** Strictly increasing minutes of one day, as punches. */
 const dayMinutes = fc
   .uniqueArray(fc.integer({ min: 0, max: 24 * 60 - 1 }), { maxLength: 12 })
   .map((xs) => [...xs].sort((a, b) => a - b));
@@ -22,7 +22,6 @@ function punchesOf(minutes: readonly number[]): SessionPunch[] {
   return minutes.map((m) => ({
     at: new Date(Date.UTC(2026, 11, 26, 0, m) - 330 * 60_000).toISOString(),
     time: hhmm(m),
-    counted: true,
   }));
 }
 

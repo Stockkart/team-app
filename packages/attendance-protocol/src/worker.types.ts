@@ -210,11 +210,11 @@ export interface WorkerPairing {
 export interface WorkerToday {
   /** Today's attendance day, yyyy-MM-dd, Asia/Kolkata. */
   date: string;
-  /** HH:mm of the first counted punch today; null = "Not checked in". */
+  /** HH:mm of the first punch today; null = "Not checked in". */
   in?: string | null;
-  /** HH:mm of the last check-out today (the last even-numbered counted punch). */
+  /** HH:mm of the last check-out today (the last even-numbered punch). */
   out?: string | null;
-  /** IN when today has an even number of counted punches (none included), OUT when odd. */
+  /** IN when today has an even number of punches (none included), OUT when odd. */
   nextDirection: PunchDirection;
   /** Today's sessions, oldest first; `[]` when no punch today (team-app-fixes R13.7). */
   sessions?: AttendanceSession[] | null;
