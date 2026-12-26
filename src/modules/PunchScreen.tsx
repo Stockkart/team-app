@@ -21,6 +21,11 @@
  * signer error (danger, then `onSignerError`); `HR_APP_NOT_PAIRED` from `/me` wipes the phone and
  * calls `onUnpaired`, from a punch (already wiped by `PunchFlow`) calls `onUnpaired` (R3.2–R3.3).
  *
+ * One punch at a time: from the tap until the flow has an answer (the location read, the biometric
+ * prompt, the send and, after a stored punch, the `/me` read), and also when it throws, the button
+ * is `busy`: drawn disabled and not pressable. A second tap that arrives before the busy state
+ * has rendered is dropped by a ref, so it never starts a second flow.
+ *
  * Haptics (R12.8): `punchStored` once after a stored or queued punch, `punchRefused` once after a
  * refusal, `biometricFailed` once after a failed check; nothing else vibrates. A stored punch also
  * plays the button's ring once (`pulse`), skipped under reduce motion (R12.7).
@@ -131,6 +136,7 @@ export function PunchScreen({
   const [stored, setStored] = useState<PairingRecord | null>(null);
   const [loading, setLoading] = useState(enabled);
   const [busy, setBusy] = useState(false);
+  const punching = useRef(false);
   const [focused, setFocused] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [queue, setQueue] = useState<QueueState>(EMPTY_QUEUE);
@@ -226,9 +232,10 @@ export function PunchScreen({
   const settings = status?.location ?? stored?.location ?? null;
 
   const onPunch = useCallback(async () => {
-    if (busy || !enabled) {
+    if (punching.current || !enabled) {
       return;
     }
+    punching.current = true;
     setBusy(true);
     try {
       const result = await deps.punchFlow.run({ directionGuess: direction });
@@ -241,6 +248,7 @@ export function PunchScreen({
         setOutcome({ tone: 'danger', ...splitMessage(messageOf(error)), untilOnline: false });
       }
     } finally {
+      punching.current = false;
       if (mounted.current) {
         setBusy(false);
       }
@@ -303,7 +311,6 @@ export function PunchScreen({
       }
     }
   }, [
-    busy,
     enabled,
     direction,
     deps.punchFlow,

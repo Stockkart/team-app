@@ -42,12 +42,7 @@ export { PAIR_ROUTE, PairScreen } from './PairScreen';
 export type { PairRouteParams, PairingConsentParams } from './PairScreen';
 export { CONSENT_ROUTE, ConsentScreen } from './ConsentScreen';
 export type { ConsentRouteParams } from './ConsentScreen';
-export {
-  DUPLICATE_PUNCH,
-  HISTORY_FROM_CACHE,
-  HistoryScreen,
-  lastUpdatedLine,
-} from './HistoryScreen';
+export { HISTORY_FROM_CACHE, HistoryScreen, lastUpdatedLine } from './HistoryScreen';
 export type { HistoryScreenDeps, HistoryScreenProps } from './HistoryScreen';
 export { REMOVE_PHONE, REMOVE_PHONE_CONFIRM, SettingsScreen } from './SettingsScreen';
 export type { SettingsScreenDeps, SettingsScreenProps } from './SettingsScreen';

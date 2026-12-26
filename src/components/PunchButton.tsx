@@ -7,13 +7,24 @@
  * and is also the control's accessibility label; it is the one text in the app that may
  * `adjustsFontSizeToFit` (R12.2: at 200 % the label shrinks, the circle never grows).
  *
+ * Busy (a punch in flight, from the tap to the answer): the app's loading face, as `Button` has
+ * it: half opacity and a spinner under the label in the label's colour, no taps,
+ * `accessibilityState` disabled and busy. The fill keeps its direction colour.
+ *
  * `pulse` counts stored punches: each change plays the success ring once — an absolutely
  * positioned circle in the fill colour scaling 1 → 1.25 and fading, `duration.max` (300 ms) with
  * the standard ease — and under the phone's "reduce motion" setting the ring is not drawn at all
  * (R12.7). The haptic is the caller's (`punchStored`); the button only animates.
  */
 import { useEffect, useRef } from 'react';
-import { Animated, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import {
+  ActivityIndicator,
+  Animated,
+  Pressable,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 
 import type { PunchDirection } from '@stockkart/attendance-protocol';
 
@@ -63,6 +74,9 @@ const LABEL: Record<PunchTone, ColorToken> = {
 
 /** Pressed: the fill dims, the label still meets its ratio. */
 const PRESSED_OPACITY = 0.85;
+
+/** Busy: the loading face of `Button`, drawn disabled. */
+export const BUSY_OPACITY = 0.5;
 
 export function PunchButton({
   direction,
@@ -139,7 +153,7 @@ export function PunchButton({
           justifyContent: 'center',
           paddingHorizontal: tokens.space.lg,
           backgroundColor: tokens.color[FILL[tone]],
-          opacity: pressed && !inactive ? PRESSED_OPACITY : 1,
+          opacity: busy ? BUSY_OPACITY : pressed && !inactive ? PRESSED_OPACITY : 1,
         })}
         testID={testID}
       >
@@ -152,6 +166,13 @@ export function PunchButton({
         >
           {label}
         </AppText>
+        {busy ? (
+          <ActivityIndicator
+            color={tokens.color[LABEL[tone]]}
+            style={{ marginTop: tokens.space.sm }}
+            testID={testID ? `${testID}-spinner` : undefined}
+          />
+        ) : null}
       </Pressable>
     </View>
   );

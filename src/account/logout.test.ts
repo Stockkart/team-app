@@ -141,7 +141,6 @@ async function phone() {
         localTime: '14:42',
         direction: 'IN',
         flags: [],
-        counted: true,
       },
     ],
     '2025-04-12',

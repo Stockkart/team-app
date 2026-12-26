@@ -9,7 +9,7 @@ import { SCHEMES, renderThemed } from '../../test-support/render';
 import { tokenNameOf } from '../../test-support/tokens';
 import { STRINGS_EN } from '../i18n';
 import { duration, easing, staticTheme, ThemeContext, TOKENS, typeScale } from '../theme';
-import { PunchButton, punchButtonDiameter, RING_SCALE } from './PunchButton';
+import { BUSY_OPACITY, PunchButton, punchButtonDiameter, RING_SCALE } from './PunchButton';
 
 // The phone: a 360 dp window at the default font scale, "reduce motion" off. Tests that need another
 // answer override these on top of the alias (`vite.config.mts`).
@@ -115,15 +115,23 @@ describe('PunchButton (R7.10, R7.13, R12.2, R12.9)', () => {
     },
   );
 
-  it('busy: no second tap, accessibilityState.busy, the fill keeps its direction colour', () => {
+  it('busy: drawn disabled (half opacity, a spinner), no second tap, accessibilityState.busy, the fill keeps its direction colour', () => {
     const onPress = vi.fn();
     renderThemed(<PunchButton direction="OUT" enabled busy onPress={onPress} testID="pb" />);
     const button = screen.getByRole('button', { name: CHECK_OUT });
     expect(button.getAttribute('aria-busy')).toBe('true');
     expect(button.getAttribute('aria-disabled')).toBe('true');
     expect(tokenNameOf(TOKENS.light, styleOf(button).backgroundColor)).toContain('danger');
+    expect(styleOf(button).opacity).toBe(BUSY_OPACITY);
+    expect(screen.getByTestId('pb-spinner')).toBeTruthy();
     fireEvent.click(button);
     expect(onPress).not.toHaveBeenCalled();
+  });
+
+  it('not busy: full opacity and no spinner', () => {
+    renderThemed(<PunchButton direction="OUT" enabled onPress={vi.fn()} testID="pb" />);
+    expect(styleOf(screen.getByRole('button', { name: CHECK_OUT })).opacity).toBe(1);
+    expect(screen.queryByTestId('pb-spinner')).toBeNull();
   });
 
   it('clamps to 60 % of a narrow screen and never under 160 dp', () => {

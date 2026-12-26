@@ -30,7 +30,6 @@ function entry(
     localTime: kolkataTime(atMs),
     direction: 'IN',
     flags: [],
-    counted: true,
     ...overrides,
   };
 }
@@ -48,7 +47,7 @@ describe('HistoryCache', () => {
       direction: 'OUT',
       flags: ['OUTSIDE_SHOP'],
     });
-    const middle = entry('p3', '2025-04-02T12:30:00Z', { counted: false });
+    const middle = entry('p3', '2025-04-02T12:30:00Z');
 
     const stored = await c.replaceAll([older, newer, middle], historyWindow(NOW).from);
 
@@ -57,7 +56,6 @@ describe('HistoryCache', () => {
     expect(await c.count()).toBe(3);
     // Nothing but the display fields is written (R9.3).
     expect(Object.keys(db.dump(PUNCH_HISTORY_TABLE)[0]).sort()).toEqual([
-      'counted',
       'direction',
       'flags',
       'local_date',
@@ -67,8 +65,8 @@ describe('HistoryCache', () => {
       'saved_at',
     ]);
     const listed = await c.list();
-    expect(listed[0]).toMatchObject({ direction: 'OUT', flags: ['OUTSIDE_SHOP'], counted: true });
-    expect(listed[1]).toMatchObject({ counted: false });
+    expect(listed[0]).toMatchObject({ direction: 'OUT', flags: ['OUTSIDE_SHOP'] });
+    expect(listed[1]).toMatchObject({ direction: 'IN', flags: [] });
   });
 
   it('replaceAll drops the previous content and anything older than the 31-day window', async () => {
@@ -155,11 +153,11 @@ describe('HistoryCache', () => {
     await c.replaceAll([entry('kept', '2025-04-02T04:00:00Z')], '2025-03-04');
 
     await c.upsert(entry('new', '2025-04-03T03:40:00Z', { flags: ['RECORDED_OFFLINE'] }));
-    await c.upsert(entry('new', '2025-04-03T03:40:00Z', { direction: 'OUT', counted: false }));
+    await c.upsert(entry('new', '2025-04-03T03:40:00Z', { direction: 'OUT' }));
 
     const listed = await c.list();
     expect(listed.map((e) => e.punchId)).toEqual(['new', 'kept']);
-    expect(listed[0]).toMatchObject({ direction: 'OUT', counted: false, flags: [] });
+    expect(listed[0]).toMatchObject({ direction: 'OUT', flags: [] });
     expect(await c.count()).toBe(2);
 
     // Usable inside the queue's transaction: no nested BEGIN.
@@ -204,14 +202,14 @@ describe('toHistoryEntry', () => {
       localTime: '09:12',
       direction: 'IN',
       flags: ['RECORDED_OFFLINE'],
-      counted: true,
     });
     expect(toHistoryEntry(punch)).toMatchObject({ localDate: '2025-04-03', localTime: '09:12' });
   });
 
-  it('treats a missing counted as counted, missing flags as none, and keeps unknown flags', () => {
-    const e = toHistoryEntry({ ...punch, counted: undefined, flags: null });
-    expect(e).toMatchObject({ counted: true, flags: [] });
+  it('reads missing flags as none, keeps unknown flags and stores nothing about counted', () => {
+    const e = toHistoryEntry({ ...punch, flags: null });
+    expect(e).toMatchObject({ flags: [] });
+    expect(e).not.toHaveProperty('counted');
     const unknown = toHistoryEntry({
       ...punch,
       flags: ['NEW_FLAG_FROM_A_NEWER_BACKEND'] as unknown as PunchResponse['flags'],

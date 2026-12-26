@@ -100,7 +100,7 @@ const ME: AppStatusResponse = {
   consent: { latestVersion: 1, reconsentRequired: false, agreedVersion: 1 },
 };
 
-/** The server after the first check-in of the day (one counted punch): next is a check-out. */
+/** The server after the first check-in of the day (one punch): next is a check-out. */
 const IN_0912: Partial<AppStatusResponse> = {
   nextDirection: 'OUT',
   todayIn: '09:12',
@@ -796,5 +796,100 @@ describe('PunchScreen offline (R6.1–R6.4, R6.13, R6.14, R6.16)', () => {
     await waitFor(() => expect(h.sync.dismissed).toEqual([refused.punchId]));
     await waitFor(() => expect(screen.queryByTestId(`refused-${refused.punchId}`)).toBeNull());
     expectNoHaptics();
+  });
+});
+
+describe('PunchScreen, one punch at a time', () => {
+  /** A punch flow that answers only when the test says so. */
+  function pending(h: Harness) {
+    let settle: { resolve: (r: PunchResult) => void; reject: (e: unknown) => void } | null = null;
+    h.run.mockImplementation(
+      () =>
+        new Promise<PunchResult>((resolve, reject) => {
+          settle = { resolve, reject };
+        }),
+    );
+    return {
+      resolve: (result: PunchResult) => act(async () => settle?.resolve(result)),
+      reject: (error: unknown) => act(async () => settle?.reject(error)),
+    };
+  }
+
+  function expectBusy(button: HTMLElement): void {
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    expect(button.getAttribute('aria-busy')).toBe('true');
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+    expect(styleOf(button).opacity).toBe(0.5);
+    expect(screen.getByTestId('punch-button-spinner')).toBeTruthy();
+  }
+
+  function expectIdle(button: HTMLElement): void {
+    expect(button.getAttribute('aria-disabled')).toBe('false');
+    expect(button.getAttribute('aria-busy')).toBe('false');
+    expect(styleOf(button).opacity).toBe(1);
+    expect(screen.queryByTestId('punch-button-spinner')).toBeNull();
+  }
+
+  it('from the tap until the answer the button is drawn disabled and a second tap does nothing', async () => {
+    const h = harness([ME, { ...ME, ...IN_0912 }]);
+    const flow = pending(h);
+    renderPunch(h);
+    const button = await screen.findByRole('button', { name: CHECK_IN });
+    expectIdle(button);
+
+    fireEvent.click(button);
+    // The location read and the biometric prompt run inside the flow: still unanswered here.
+    expectBusy(screen.getByRole('button', { name: CHECK_IN }));
+    fireEvent.click(screen.getByRole('button', { name: CHECK_IN }));
+    fireEvent.click(screen.getByRole('button', { name: CHECK_IN }));
+    expect(h.run).toHaveBeenCalledTimes(1);
+
+    await flow.resolve(stored(['Checked in at 09:12']));
+    const next = await screen.findByRole('button', { name: CHECK_OUT });
+    await waitFor(() => expectIdle(next));
+    expect(h.run).toHaveBeenCalledTimes(1);
+  });
+
+  it('two taps landing before the busy state is drawn start one punch only', async () => {
+    const h = harness([ME]);
+    pending(h);
+    renderPunch(h);
+    const button = await screen.findByRole('button', { name: CHECK_IN });
+
+    act(() => {
+      fireEvent.click(button);
+      fireEvent.click(button);
+    });
+
+    expect(h.run).toHaveBeenCalledTimes(1);
+    expectBusy(screen.getByRole('button', { name: CHECK_IN }));
+  });
+
+  it('after a refusal the button is pressable again', async () => {
+    const h = harness([ME]);
+    const flow = pending(h);
+    renderPunch(h);
+    fireEvent.click(await screen.findByRole('button', { name: CHECK_IN }));
+    expectBusy(screen.getByRole('button', { name: CHECK_IN }));
+
+    await flow.resolve({ kind: 'refused', message: 'Ask your manager.', code: 'HR_APP_OFF' });
+
+    expectIdle(screen.getByRole('button', { name: CHECK_IN }));
+  });
+
+  it('when the flow throws, the error card shows and the button is pressable again', async () => {
+    const h = harness([ME]);
+    const flow = pending(h);
+    renderPunch(h);
+    fireEvent.click(await screen.findByRole('button', { name: CHECK_IN }));
+    expectBusy(screen.getByRole('button', { name: CHECK_IN }));
+
+    await flow.reject(new Error('Something broke'));
+
+    await waitFor(() => expect(outcomeCard().textContent).toContain('Something broke'));
+    const button = screen.getByRole('button', { name: CHECK_IN });
+    expectIdle(button);
+    fireEvent.click(button);
+    expect(h.run).toHaveBeenCalledTimes(2);
   });
 });

@@ -416,7 +416,6 @@ describe('AuthStore', () => {
             localTime: '04:03',
             direction: 'IN',
             flags: [],
-            counted: true,
           },
         ],
         '2000-01-01',

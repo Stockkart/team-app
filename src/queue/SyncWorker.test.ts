@@ -399,15 +399,14 @@ describe('SyncWorker', () => {
   });
 
   describe('answers (R6.7, R6.13–R6.15, R3.3)', () => {
-    it('stored, duplicate and replayed delete the row and record it in the history cache', async () => {
+    it('stored and replayed delete the row and record it in the history cache', async () => {
       const { queue, client, worker, history } = setup(
         [
           { kind: 'ok', response: stored() },
           {
             kind: 'ok',
             response: stored({
-              outcome: 'DUPLICATE',
-              duplicate: true,
+              direction: 'OUT',
               at: '2025-04-03T03:43:00Z',
               atLocal: '09:13',
               flags: [],
@@ -437,13 +436,11 @@ describe('SyncWorker', () => {
       expect(await queue.get(request(1).punchId)).toBeNull();
 
       const entries = await present(history).list();
-      expect(entries.map((e) => [e.punchId, e.localTime, e.direction, e.counted, e.flags])).toEqual(
-        [
-          [request(3).punchId, '18:05', 'OUT', true, ['RECORDED_OFFLINE']],
-          [request(2).punchId, '09:13', 'IN', false, []],
-          [request(1).punchId, '09:12', 'IN', true, ['RECORDED_OFFLINE']],
-        ],
-      );
+      expect(entries.map((e) => [e.punchId, e.localTime, e.direction, e.flags])).toEqual([
+        [request(3).punchId, '18:05', 'OUT', ['RECORDED_OFFLINE']],
+        [request(2).punchId, '09:13', 'OUT', []],
+        [request(1).punchId, '09:12', 'IN', ['RECORDED_OFFLINE']],
+      ]);
       expect(entries[0].localDate).toBe('2025-04-03');
     });
 
@@ -688,15 +685,14 @@ describe('historyEntryFor', () => {
     createdAt: START,
   };
 
-  it('uses the server instant, local time, direction and flags; a duplicate is not counted', () => {
-    expect(historyEntryFor(row, stored({ duplicate: true }))).toEqual({
+  it('uses the server instant, local time, direction and flags', () => {
+    expect(historyEntryFor(row, stored())).toEqual({
       punchId: row.punchId,
       atMs: Date.parse('2025-04-03T03:42:00Z'),
       localDate: '2025-04-03',
       localTime: '09:12',
       direction: 'IN',
       flags: ['RECORDED_OFFLINE'],
-      counted: false,
     });
   });
 

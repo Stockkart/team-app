@@ -7,8 +7,8 @@
  * the cache shown.
  *
  * What a row holds, and nothing else (R9.3): the punch id, the instant (epoch ms, for ordering),
- * the attendance date and `HH:mm` in Asia/Kolkata, the direction, the flags and whether the punch
- * counted. No distance, no accuracy, no coordinates, no device model.
+ * the attendance date and `HH:mm` in Asia/Kolkata, the direction and the flags. No distance, no
+ * accuracy, no coordinates, no device model.
  *
  * Rows older than the window are pruned on every write and on {@link prune}, so the cache never
  * holds more than 31 days (R9.3 "the worker's own punches from the last 31 calendar days").
@@ -35,7 +35,10 @@ export const PUNCH_HISTORY_META_TABLE = 'punch_history_meta';
 /** The one `punch_history_meta` key: epoch ms of the last server answer stored. */
 const FETCHED_AT_KEY = 'fetched_at';
 
-/** The schema, idempotent; run once per opened connection. */
+/**
+ * The schema, idempotent; run once per opened connection. A table made by an earlier version also
+ * has a `counted` column (default 1) that nothing reads or writes any more.
+ */
 export const PUNCH_HISTORY_SCHEMA = `
 CREATE TABLE IF NOT EXISTS ${PUNCH_HISTORY_TABLE} (
   punch_id TEXT PRIMARY KEY NOT NULL,
@@ -44,7 +47,6 @@ CREATE TABLE IF NOT EXISTS ${PUNCH_HISTORY_TABLE} (
   local_time TEXT NOT NULL,
   direction TEXT NOT NULL CHECK (direction IN ('IN', 'OUT')),
   flags TEXT NOT NULL,
-  counted INTEGER NOT NULL DEFAULT 1,
   saved_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS punch_history_newest ON ${PUNCH_HISTORY_TABLE} (punched_at_ms);
@@ -66,8 +68,6 @@ export interface HistoryEntry {
   direction: PunchDirection;
   /** Flag constant names; an unknown name from a newer backend is kept, never dropped. */
   flags: string[];
-  /** false = a duplicate within 5 minutes of the previous counted punch (R4.8). */
-  counted: boolean;
 }
 
 /** A `punch_history` row as SQLite returns it. */
@@ -78,7 +78,6 @@ interface PunchHistoryRow {
   local_time: string;
   direction: PunchDirection;
   flags: string;
-  counted: number;
   saved_at: number;
 }
 
@@ -109,7 +108,7 @@ export class HistoryCache {
       await this.db.runAsync(`DELETE FROM ${PUNCH_HISTORY_TABLE}`, []);
       for (const entry of kept) {
         await this.db.runAsync(
-          `INSERT INTO ${PUNCH_HISTORY_TABLE} (punch_id, punched_at_ms, local_date, local_time, direction, flags, counted, saved_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO ${PUNCH_HISTORY_TABLE} (punch_id, punched_at_ms, local_date, local_time, direction, flags, saved_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
           [
             entry.punchId,
             entry.atMs,
@@ -117,7 +116,6 @@ export class HistoryCache {
             entry.localTime,
             entry.direction,
             JSON.stringify(entry.flags),
-            entry.counted ? 1 : 0,
             savedAt,
           ],
         );
@@ -145,7 +143,7 @@ export class HistoryCache {
       entry.punchId,
     ]);
     await this.db.runAsync(
-      `INSERT INTO ${PUNCH_HISTORY_TABLE} (punch_id, punched_at_ms, local_date, local_time, direction, flags, counted, saved_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO ${PUNCH_HISTORY_TABLE} (punch_id, punched_at_ms, local_date, local_time, direction, flags, saved_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
       [
         entry.punchId,
         entry.atMs,
@@ -153,7 +151,6 @@ export class HistoryCache {
         entry.localTime,
         entry.direction,
         JSON.stringify(entry.flags),
-        entry.counted ? 1 : 0,
         this.now(),
       ],
     );
@@ -243,7 +240,6 @@ export function toHistoryEntry(punch: PunchResponse): HistoryEntry | null {
     localTime: punch.time ?? kolkataTime(atMs),
     direction,
     flags: Array.isArray(punch.flags) ? punch.flags.filter(isText) : [],
-    counted: punch.counted !== false,
   };
 }
 
@@ -286,7 +282,6 @@ function toEntry(row: PunchHistoryRow): HistoryEntry {
     localTime: row.local_time,
     direction: row.direction,
     flags: parseFlags(row.flags),
-    counted: row.counted !== 0,
   };
 }
 

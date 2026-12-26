@@ -5,8 +5,8 @@
  * headed by its date, then the day's check-in sessions and worked total (`daySummary`,
  * team-app-fixes R13.7; "Check-out missing" on an earlier day left checked in); a row is the direction as an icon — `arrowIn` in `success` for a check-in,
  * `arrowOut` in `danger` for a check-out (3:1 on the card) — the time in `textPrimary`, the
- * direction words, and every flag as a plain sentence (`flagSentence`) in `warning`. A duplicate
- * (not counted) row is dimmed and says so. With no punch in the window the screen shows the one
+ * direction words, and every flag as a plain sentence (`flagSentence`) in `warning`. Every punch
+ * counts (team-app-fixes R13.1). With no punch in the window the screen shows the one
  * `EmptyState` sentence "No check-ins in the last 31 days". Refused punches never appear (the
  * server stores none), and another employee's punches are never requested (R8.9).
  *
@@ -19,8 +19,8 @@
  * `HR_APP_NOT_PAIRED`, a missing pairing or an invalidated key wipes the phone and hands over to
  * the pairing screen (R3.2–R3.3, R5.9) through `onUnpaired`, like every other screen.
  *
- * The HR-module texts stay word for word (`HISTORY_FROM_CACHE`, `DUPLICATE_PUNCH`, the flag
- * sentences, `directionWords`): the web and the protocol tests share them. Everything else goes
+ * The HR-module texts stay word for word (`HISTORY_FROM_CACHE`, the flag sentences,
+ * `directionWords`): the web and the protocol tests share them. Everything else goes
  * through `t()` and every colour through `useTheme()`.
  *
  * Dependencies are injected ({@link HistoryScreenDeps}); `RootNavigator` wires the real client,
@@ -75,9 +75,6 @@ export interface HistoryScreenProps {
 export const HISTORY_FROM_CACHE =
   'The server could not be reached. Showing the punches saved on this phone.';
 
-/** Shown under a duplicate punch (R4.8): kept in the list, greyed, not counted. */
-export const DUPLICATE_PUNCH = 'Duplicate of an earlier punch';
-
 /**
  * "Last updated 09:40" (worker-app R6.7): the phone clock of the server answer a cached list came
  * from, as `HH:mm` in Asia/Kolkata; null when no answer was ever stored. Pure.
@@ -111,7 +108,7 @@ export function groupByDay(entries: readonly HistoryEntry[]): HistoryDay[] {
 
 /** What a day card shows above its punches (team-app-fixes R13.7). */
 export interface DaySummary {
-  /** The counted punches paired oldest first: `[1st, 2nd], [3rd, 4th], …`. */
+  /** The punches paired oldest first: `[1st, 2nd], [3rd, 4th], …`. */
   sessions: AttendanceSession[];
   /** Σ (out − in) over complete sessions, no break rule (the registers apply it); null = none. */
   workedMinutes: number | null;
@@ -121,14 +118,13 @@ export interface DaySummary {
 
 /**
  * A day's sessions and total from its punches (wave-3 contract 2.4): punches alternate IN, OUT,
- * so the counted ones pair in time order, a trailing single punch being an open session. Pure.
+ * so they pair in time order, a trailing single punch being an open session. Pure.
  */
 export function daySummary(day: HistoryDay, todayDate: string): DaySummary {
   const sessions = sessionsFromPunches(
     day.entries.map((entry) => ({
       at: new Date(entry.atMs).toISOString(),
       time: entry.localTime,
-      counted: entry.counted,
     })),
   );
   const last = sessions[sessions.length - 1];
@@ -143,9 +139,6 @@ type Shown =
   | { phase: 'loading' }
   | { phase: 'list'; entries: HistoryEntry[]; notice: string | null; lastUpdated: string | null }
   | { phase: 'error'; message: string };
-
-/** A dimmed row: a duplicate the server kept but did not count (R4.8). */
-const DUPLICATE_OPACITY = 0.5;
 
 export function HistoryScreen({ deps, onUnpaired }: HistoryScreenProps) {
   const { tokens } = useTheme();
@@ -327,7 +320,6 @@ export function HistoryRow({ entry, last = false }: { entry: HistoryEntry; last?
         alignItems: 'flex-start',
         minHeight: ROW_HEIGHT,
         paddingVertical: tokens.space.sm,
-        opacity: entry.counted ? 1 : DUPLICATE_OPACITY,
         ...(last ? {} : { borderBottomWidth: 1, borderBottomColor: tokens.color.borderDefault }),
       }}
       testID={`history-row-${entry.punchId}`}
@@ -375,11 +367,6 @@ export function HistoryRow({ entry, last = false }: { entry: HistoryEntry; last?
             {flagSentence(flag)}
           </AppText>
         ))}
-        {!entry.counted ? (
-          <AppText variant="secondary" color="textSecondary" style={{ marginTop: tokens.space.xs }}>
-            {DUPLICATE_PUNCH}
-          </AppText>
-        ) : null}
       </View>
     </View>
   );

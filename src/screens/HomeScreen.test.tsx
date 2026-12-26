@@ -4,7 +4,6 @@ import { afterEach, describe, expect, it, vi, type Mock } from 'vitest';
 
 import {
   BIOMETRIC_REQUIRED,
-  DUPLICATE_SENTENCE,
   KEY_INVALIDATED,
   SAVED_OFFLINE,
   flagSentence,
@@ -276,33 +275,39 @@ describe('HomeScreen', () => {
     expect(screen.getByText('09:12')).toBeTruthy();
   });
 
-  it('a duplicate shows the duplicate line and leaves the label and times as they were', async () => {
+  it('a check-out two minutes after the check-in counts: the next tap is a check-in', async () => {
     const before: AppStatusResponse = { ...ME, nextDirection: 'OUT', todayIn: '09:12' };
+    const after: AppStatusResponse = {
+      ...ME,
+      nextDirection: 'IN',
+      todayIn: '09:12',
+      todayOut: '09:14',
+    };
     const h = harness(
-      [before, before],
+      [before, after],
       [
         {
           kind: 'stored',
           response: {
-            outcome: 'DUPLICATE',
+            outcome: 'STORED',
             direction: 'OUT',
             at: '2025-04-03T03:44:00Z',
             atLocal: '09:14',
             flags: [],
-            duplicate: true,
+            duplicate: false,
             todayIn: '09:12',
-            todayOut: null,
-            nextDirection: 'OUT',
+            todayOut: '09:14',
+            nextDirection: 'IN',
           },
-          lines: ['Checked out at 09:14', DUPLICATE_SENTENCE],
+          lines: ['Checked out at 09:14'],
         },
       ],
     );
     renderHome(h);
     fireEvent.click(await screen.findByRole('button', { name: 'Check out' }));
-    expect(await screen.findByText(DUPLICATE_SENTENCE)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Check out' })).toBeTruthy();
-    expect(screen.getByText('09:12')).toBeTruthy();
+    expect(await screen.findByText('Checked out at 09:14')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Check in' })).toBeTruthy();
+    expect(screen.queryByText(/duplicate/i)).toBeNull();
   });
 
   it('a refusal is shown word for word, one line per line, and the screen is otherwise unchanged', async () => {

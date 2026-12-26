@@ -19,10 +19,10 @@
  *    the R5.5 sentence (R4.2d, R6.2).
  * 3. **Send or save** (R4.2c, R6.2):
  *    - reachable → `POST /punches`. A stored punch answers `stored` with the lines the screen
- *      shows: "Checked in at 09:12" (server time, R4.4, R4.7), one sentence per flag (R4.7) and
- *      the duplicate line when the server marked it a duplicate (R4.8). The server decides the
- *      direction (R4.9); the flow sends none. A refusal answers `refused` with the server's message
- *      word for word (R4.3, R7.10). `HR_APP_NOT_PAIRED` wipes the phone first and answers
+ *      shows: "Checked in at 09:12" (server time, R4.4, R4.7) and one sentence per flag (R4.7).
+ *      Every punch counts (team-app-fixes R13.1). The server decides the direction (R4.9); the
+ *      flow sends none. A refusal answers `refused` with the server's message word for word
+ *      (R4.3, R7.10). `HR_APP_NOT_PAIRED` wipes the phone first and answers
  *      `unpaired` (R3.2–R3.3).
  *    - not reachable → the signed request (`offline = 1`) is saved to the {@link PunchQueue} with
  *      the direction the home screen guessed (R6.4), `onQueued` wakes the sync worker, and the
@@ -50,7 +50,6 @@
  */
 import {
   BIOMETRIC_REQUIRED,
-  DUPLICATE_SENTENCE,
   KEY_INVALIDATED,
   SAVED_OFFLINE,
   canonicalPunchPayload,
@@ -121,7 +120,7 @@ export type PunchResult =
   | {
       kind: 'stored';
       response: AppPunchResponse;
-      /** Confirmation first, then one sentence per flag, then the duplicate line when it applies. */
+      /** Confirmation first, then one sentence per flag. */
       lines: string[];
     }
   /** The server refused with a reason; `message` is shown word for word (R4.3). */
@@ -268,17 +267,13 @@ export class PunchFlow {
 }
 
 /**
- * The lines shown after a stored punch (R4.7, R4.8): the confirmation with the server's local
- * time, one plain sentence per flag, and the duplicate line when the punch did not change today's
- * times. A replayed answer (R5.10) reads the same as the first one.
+ * The lines shown after a stored punch (R4.7): the confirmation with the server's local time and
+ * one plain sentence per flag. A replayed answer (R5.10) reads the same as the first one.
  */
 export function confirmationLines(response: AppPunchResponse): string[] {
   const lines = [punchConfirmation(response.direction, response.atLocal)];
   for (const flag of response.flags ?? []) {
     lines.push(flagSentence(flag));
-  }
-  if (response.duplicate) {
-    lines.push(DUPLICATE_SENTENCE);
   }
   return lines;
 }
