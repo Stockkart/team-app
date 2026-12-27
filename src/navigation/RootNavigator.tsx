@@ -353,7 +353,6 @@ function homeGroup(route: Extract<AppRoute, { name: 'Home' }>, ctx: GroupContext
               offline={route.offline}
               onOpenModule={(key) => navigation.navigate(MODULE_ROUTE[key])}
               onOpenNotifications={() => navigation.navigate(ROUTES.Notifications)}
-              onOpenMarkRequest={() => navigation.navigate(ROUTES.MarkRequest)}
             />
           </Refocus>
         )}

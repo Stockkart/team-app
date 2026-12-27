@@ -368,12 +368,12 @@ function home(state: StoredWorkerState, isOffline: boolean, label: string): Scre
           offline={isOffline}
           onOpenModule={vi.fn()}
           onOpenNotifications={vi.fn()}
-          onOpenMarkRequest={vi.fn()}
           now={() => NOW}
         />
       );
     },
-    ready: () => screen.findByTestId('home-banners-n1'),
+    // the unread rows show only as the bell's count (no banners on Home)
+    ready: () => screen.findByTestId('home-bell-badge'),
     primaryButtons: 0,
   };
 }
