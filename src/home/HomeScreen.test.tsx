@@ -81,7 +81,6 @@ function renderHome(
 ) {
   const onOpenModule = vi.fn();
   const onOpenNotifications = vi.fn();
-  const onOpenMarkRequest = vi.fn();
   const view = renderThemed(
     <WorkerHomeScreen
       deps={h.deps}
@@ -91,12 +90,11 @@ function renderHome(
       offline={options.offline ?? false}
       onOpenModule={onOpenModule}
       onOpenNotifications={onOpenNotifications}
-      onOpenMarkRequest={onOpenMarkRequest}
       now={() => options.now ?? NOW}
     />,
     options.scheme,
   );
-  return { ...view, onOpenModule, onOpenNotifications, onOpenMarkRequest };
+  return { ...view, onOpenModule, onOpenNotifications };
 }
 
 describe('WorkerHomeScreen (R6.4–R6.7)', () => {
@@ -268,77 +266,19 @@ describe('WorkerHomeScreen (R6.4–R6.7)', () => {
     expect(screen.getByTestId('home-module-attendance')).toBeTruthy();
   });
 
-  it('a profile-requested banner opens Profile; any other banner re-reads the state (R10.1)', async () => {
+  it('lists no notification on Home itself: unread ones are only behind the bell (owner, Dec 2026)', async () => {
     const rows = [
-      notification('n1', 'Your shop has asked for your details', 'PROFILE_REQUESTED'),
-      notification('n2', 'Sri Ganesh Stores accepted you', 'JOIN_REQUEST_APPROVED'),
-    ];
-    const h = harness({ unread: rows });
-    // The server lists the same two, with their types.
-    h.account.notifications.mockResolvedValue({ items: rows, unread: rows.length });
-    const { onOpenModule } = renderHome(h);
-    fireEvent.click(await screen.findByTestId('home-banners-n1'));
-    await waitFor(() => expect(onOpenModule).toHaveBeenCalledWith('PROFILE'));
-    expect(h.account.markRead).toHaveBeenCalledWith('n1');
-    expect(h.shell.refresh).not.toHaveBeenCalled();
-
-    fireEvent.click(await screen.findByTestId('home-banners-n2'));
-    await waitFor(() => expect(h.shell.refresh).toHaveBeenCalledTimes(1));
-    expect(h.account.markRead).toHaveBeenCalledWith('n2');
-    expect(screen.queryByTestId('home-banners-n2')).toBeNull();
-  });
-
-  it('a leave-deadline banner opens Leave (payroll-cycle P3.1)', async () => {
-    const rows = [
-      notification(
-        'n1',
-        'Ask for any leave for December before the end of 28 Dec.',
-        'LEAVE_DEADLINE_SOON',
-      ),
+      notification('n1', 'Your leave was approved', 'LEAVE_APPROVED'),
+      notification('n2', 'Notice: Shop closed on Sunday', 'NOTICE'),
     ];
     const h = harness({ unread: rows });
     h.account.notifications.mockResolvedValue({ items: rows, unread: rows.length });
-    const { onOpenModule } = renderHome(h);
-    fireEvent.click(await screen.findByTestId('home-banners-n1'));
-    await waitFor(() => expect(onOpenModule).toHaveBeenCalledWith('LEAVE'));
-    expect(h.account.markRead).toHaveBeenCalledWith('n1');
-  });
-
-  it('a notice banner opens Notices (team-app-requests-notices R3.3)', async () => {
-    const rows = [notification('n1', 'Notice: Shop closed on Sunday', 'NOTICE')];
-    const h = harness({ unread: rows });
-    h.account.notifications.mockResolvedValue({ items: rows, unread: rows.length });
-    const { onOpenModule } = renderHome(h);
-    fireEvent.click(await screen.findByTestId('home-banners-n1'));
-    await waitFor(() => expect(onOpenModule).toHaveBeenCalledWith('NOTICES'));
-    expect(h.account.markRead).toHaveBeenCalledWith('n1');
-    expect(h.shell.refresh).not.toHaveBeenCalled();
-  });
-
-  it('payslip-ready and salary-paid banners open My pay (team-app-pay A3.3)', async () => {
-    for (const type of ['PAYSLIP_READY', 'SALARY_PAID'] as const) {
-      const rows = [notification('n1', 'Your payslip for November 2026 is ready.', type)];
-      const h = harness({ unread: rows });
-      h.account.notifications.mockResolvedValue({ items: rows, unread: rows.length });
-      const { onOpenModule } = renderHome(h);
-      fireEvent.click(await screen.findByTestId('home-banners-n1'));
-      await waitFor(() => expect(onOpenModule).toHaveBeenCalledWith('PAY'));
-      cleanup();
-    }
-  });
-
-  it('an attendance-request decision banner opens Mark request; a leave decision opens Leave (team-app-fixes R2.2)', async () => {
-    const rows = [
-      notification('n1', 'Your request for 11 May was approved', 'ATTENDANCE_REQUEST_APPROVED'),
-      notification('n2', 'Your leave was approved', 'LEAVE_APPROVED'),
-    ];
-    const h = harness({ unread: rows });
-    h.account.notifications.mockResolvedValue({ items: rows, unread: rows.length });
-    const { onOpenModule, onOpenMarkRequest } = renderHome(h);
-    fireEvent.click(await screen.findByTestId('home-banners-n1'));
-    await waitFor(() => expect(onOpenMarkRequest).toHaveBeenCalledTimes(1));
-    fireEvent.click(await screen.findByTestId('home-banners-n2'));
-    await waitFor(() => expect(onOpenModule).toHaveBeenCalledWith('LEAVE'));
+    renderHome(h);
+    expect(await screen.findByRole('button', { name: 'Notifications, 2 unread' })).toBeTruthy();
+    expect(screen.queryByTestId('home-banners')).toBeNull();
+    expect(screen.queryByText('Your leave was approved')).toBeNull();
+    expect(screen.queryByText('Notice: Shop closed on Sunday')).toBeNull();
+    expect(h.account.markRead).not.toHaveBeenCalled();
   });
 
   it('the bell sits in the header band with a red unread count and opens Notifications (team-app-fixes R2.1)', async () => {
