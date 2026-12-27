@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   BIOMETRIC_REQUIRED,
-  DUPLICATE_SENTENCE,
   KEY_INVALIDATED,
   SAVED_OFFLINE,
   SERVER_MESSAGES,
@@ -239,13 +238,12 @@ describe('PunchFlow (online path)', () => {
     expect(client.requests).toEqual([]);
   });
 
-  it('a stored punch answers the confirmation, one flag sentence per line and the duplicate line', async () => {
+  it('a stored punch answers the confirmation and one flag sentence per line, nothing more', async () => {
     const response: AppPunchResponse = {
       ...STORED,
       direction: 'OUT',
       atLocal: '18:05',
       flags: ['OUTSIDE_SHOP', 'LOW_ACCURACY'],
-      duplicate: true,
     };
     const result = await flow({ client: fakeClient([response]) }).run({ directionGuess: 'OUT' });
     expect(result.kind).toBe('stored');
@@ -256,7 +254,6 @@ describe('PunchFlow (online path)', () => {
       'Checked out at 18:05',
       flagSentence('OUTSIDE_SHOP'),
       flagSentence('LOW_ACCURACY'),
-      DUPLICATE_SENTENCE,
     ]);
     expect(result.response).toBe(response);
     expect(confirmationLines(STORED)).toEqual(['Checked in at 09:12']);

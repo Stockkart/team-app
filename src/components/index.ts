@@ -21,6 +21,8 @@ export {
   type BannerProps,
   type FormattedBanners,
 } from './Banner';
+export { Badge, BADGE_MAX, BADGE_SIZE, badgeText, type BadgeProps } from './Badge';
+export { BottomSheet, type BottomSheetProps } from './BottomSheet';
 export type { ButtonProps, ButtonVariant } from './Button';
 export { CalendarSheet, monthTitle, rangeSummary, type CalendarSheetProps } from './CalendarSheet';
 export { Chip, type ChipProps, type ChipTone } from './Chip';
@@ -35,6 +37,7 @@ export {
   type GradientHeaderProps,
 } from './GradientHeader';
 export { Icon, ICON_NAMES, type IconName, type IconProps } from './Icon';
+export { IconButton, type IconButtonProps } from './IconButton';
 export {
   APP_MARK_SIZE,
   BUTTON_HEIGHT,
@@ -111,6 +114,7 @@ export { StatusCard, statusCardLabel, type StatusCardProps, type StatusTone } fr
 export { StatusLine, type StatusLineProps } from './StatusLine';
 export { cardFrame, elevatedCard } from './surfaces';
 export { TextButton, type TextButtonProps } from './TextButton';
+export { SessionList, type SessionListProps } from './SessionList';
 export { TodayCard, type TodayCardProps } from './TodayCard';
-export { TopBar, TOP_BAR_ICON_SIZE, type TopBarProps } from './TopBar';
+export { TopBar, TOP_BAR_ICON_SIZE, type TopBarAction, type TopBarProps } from './TopBar';
 export { useConfirmSheet, type UseConfirmSheet } from './useConfirmSheet';

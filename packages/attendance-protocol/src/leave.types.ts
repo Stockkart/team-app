@@ -6,8 +6,16 @@
  * half-day steps; dates are `yyyy-MM-dd`; a leave year is `2026` or `2026-27`.
  */
 
-/** `LeaveRequestStatus`. */
-export type LeaveRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
+/**
+ * `LeaveRequestStatus`. `CANCEL_REQUESTED` is approved leave the employee asked to cancel: it still
+ * counts as approved (register, payroll, balance, overlap) until an approver decides.
+ */
+export type LeaveRequestStatus =
+  | 'PENDING'
+  | 'APPROVED'
+  | 'REJECTED'
+  | 'CANCELLED'
+  | 'CANCEL_REQUESTED';
 
 /** `LeaveOrigin`: asked by the employee, or recorded by a manager. */
 export type LeaveOrigin = 'SELF_SERVICE' | 'RECORDED';
@@ -56,6 +64,12 @@ export interface LeaveRequestResponse {
   decidedByUserId?: string | null;
   leaveYear?: string | null;
   createdAt?: string | null;
+  /** ISO instant the employee asked to cancel; kept on the CANCELLED row after an approval. */
+  cancelRequestedAt?: string | null;
+  /** The employee's note when asking to cancel. */
+  cancelReason?: string | null;
+  /** The approver's note on approving or refusing the cancellation. */
+  cancelDecisionNote?: string | null;
 }
 
 /** `GET /hr/worker/leave-requests?year=`: balances (null when not employed that year) and requests. */
@@ -74,6 +88,15 @@ export interface LeavePreviewResponse {
   /** A paid type over its balance: the server refuses it (`HR_LEAVE_BALANCE_EXCEEDED`). */
   exceedsBalance: boolean;
   leaveYear: string;
+  /** The type's "max days in a row"; null = no limit. */
+  maxConsecutiveDays?: number | null;
+  /** Working days of the run this request would make; null when the type has no limit. */
+  consecutiveDays?: number | null;
+  /** The run is over the limit: the server refuses the request (`HR_LEAVE_MAX_CONSECUTIVE`). */
+  blocked?: boolean | null;
+  blockedCode?: string | null;
+  /** "Casual leave: at most 3 days in a row", shown word for word. */
+  blockedMessage?: string | null;
 }
 
 /** `POST /hr/worker/leave-requests` body (`RequestLeaveRequest`). */
@@ -86,11 +109,29 @@ export interface RequestLeaveRequest {
   reason?: string | null;
 }
 
+/** `POST /hr/worker/leave-requests/{id}/cancel` body: the employee's optional note. */
+export interface CancelLeaveRequest {
+  note?: string | null;
+}
+
 /** `LeaveRequestValidator` limits. */
 export const MAX_LEAVE_DAYS = 90;
 export const MAX_LEAVE_TEXT_LENGTH = 500;
 
-/** A request the employee may still cancel (`LeaveService` LIVE statuses). */
+/**
+ * A request the employee may still cancel (`LeaveService` LIVE statuses): a PENDING one is
+ * cancelled at once, an APPROVED one becomes `CANCEL_REQUESTED` (see {@link cancelNeedsApproval}).
+ */
 export function isCancellable(status: LeaveRequestStatus): boolean {
   return status === 'PENDING' || status === 'APPROVED';
+}
+
+/** Cancelling this request only asks an approver (APPROVED → CANCEL_REQUESTED). */
+export function cancelNeedsApproval(status: LeaveRequestStatus): boolean {
+  return status === 'APPROVED';
+}
+
+/** The employee may withdraw their cancellation request (CANCEL_REQUESTED → APPROVED). */
+export function isCancelWithdrawable(status: LeaveRequestStatus): boolean {
+  return status === 'CANCEL_REQUESTED';
 }

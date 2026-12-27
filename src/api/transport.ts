@@ -17,14 +17,20 @@
  * - "Not authenticated": a 401 carrying the API error envelope. Thrown as {@link NotAuthenticated}.
  *   Only the Bearer paths ever answer 401 (the device interceptor answers 403 for a lost pairing
  *   and 422 for a bad signature), so `AppClient` never sees it; `AccountClient`'s callers treat it
- *   as "sign in again, keep everything else" (R9.3), in one place (`useAppState`).
+ *   as "sign in again, keep everything else" (R9.3), in one place (`useAppState`). Its `reason`
+ *   is `SIGNED_IN_ELSEWHERE` when the body's `data.code` says so (team-app-fixes R7.2).
  *
  * Every response may carry `X-Server-Time`; the transport reports it through `onServerTime` and
  * does nothing else with it. `AppClient` keeps the offset for envelope timestamps only.
  *
  * Pure: no Expo or React Native import. `fetch` is injected so tests and the phone can differ.
  */
-import { SERVER_MESSAGES, refusalText } from '@stockkart/attendance-protocol';
+import {
+  PHONE_REPLACED_BY_ANOTHER,
+  SERVER_MESSAGES,
+  SIGNED_IN_ELSEWHERE_CODE,
+  refusalText,
+} from '@stockkart/attendance-protocol';
 import type { AppErrorCode, WorkerErrorCode } from '@stockkart/attendance-protocol';
 import type { ApiResponse } from './apiResponse';
 
@@ -95,8 +101,10 @@ export class NotReachable extends Error {
 /**
  * The server answered with a refusal (a 4xx other than 401 carrying the API error envelope).
  * `message` is what the app shows: the server's text word for word, with the R7.10 line added for
- * `HR_APP_NOT_PAIRED` (`refusalText`). `code` is the `ErrorCode` name when it can be told from
- * the text or status (the envelope itself carries no code name); `serverMessage` is the raw text.
+ * `HR_APP_NOT_PAIRED` (`refusalText`), or "This phone was replaced by another phone." when its
+ * `details.pairingStatus` is `REPLACED` (team-app-fixes R7.3). `code` is the `ErrorCode` name
+ * when it can be told from the text or status (the envelope carries a code name only for a few
+ * codes); `serverMessage` is the raw text and `details` the envelope's `data.details`.
  * The inference defaults to the device-path rules of {@link inferErrorCode}; a client whose paths
  * produce other codes passes its own through {@link TransportDeps.inferCode} (`AccountClient`
  * passes `inferAccountErrorCode`, where a 403 is `ACCESS_DENIED`, never "not paired").
@@ -106,25 +114,38 @@ export class ServerRefusal extends Error {
   readonly status: number;
   readonly code: RefusalCode | undefined;
   readonly serverMessage: string;
+  /** The envelope's `data.details`, when the server sent one (only some codes do). */
+  readonly details: Readonly<Record<string, unknown>> | undefined;
 
   constructor(
     status: number,
     serverMessage: string,
     infer: (status: number, message: string) => RefusalCode | undefined = inferErrorCode,
+    details?: Readonly<Record<string, unknown>>,
   ) {
     const code = infer(status, serverMessage);
-    super(refusalText(code ?? '', serverMessage));
+    const replaced = code === 'HR_APP_NOT_PAIRED' && details?.['pairingStatus'] === 'REPLACED';
+    super(replaced ? PHONE_REPLACED_BY_ANOTHER : refusalText(code ?? '', serverMessage));
     this.name = 'ServerRefusal';
     this.status = status;
     this.code = code;
     this.serverMessage = serverMessage;
+    this.details = details;
   }
 
   /** R3.2–R3.3: the pairing is gone; the app must wipe and show the pairing screen. */
   get notPaired(): boolean {
     return this.code === 'HR_APP_NOT_PAIRED';
   }
+
+  /** Not paired because the employee paired another phone (`details.pairingStatus`, R7.3). */
+  get replaced(): boolean {
+    return this.notPaired && this.details?.['pairingStatus'] === 'REPLACED';
+  }
 }
+
+/** Why the server ended a session, when its 401 says (`data.code`); only one reason exists. */
+export type SessionEndReason = typeof SIGNED_IN_ELSEWHERE_CODE;
 
 /**
  * The server answered 401 with the API error envelope: the session token is missing, expired or
@@ -135,11 +156,14 @@ export class NotAuthenticated extends Error {
   readonly kind = 'not_authenticated' as const;
   readonly status = 401 as const;
   readonly serverMessage: string;
+  /** `SIGNED_IN_ELSEWHERE` when the account signed in on another phone; undefined otherwise. */
+  readonly reason: SessionEndReason | undefined;
 
-  constructor(serverMessage: string) {
+  constructor(serverMessage: string, reason?: SessionEndReason) {
     super(serverMessage);
     this.name = 'NotAuthenticated';
     this.serverMessage = serverMessage;
+    this.reason = reason;
   }
 }
 
@@ -242,10 +266,11 @@ export function createTransport(deps: TransportDeps = {}): Transport {
       if (message == null) {
         throw new NotReachable('BAD_ANSWER', response.status);
       }
+      const extras = errorExtras(payload);
       if (response.status === 401) {
-        throw new NotAuthenticated(message);
+        throw new NotAuthenticated(message, sessionEndReason(extras));
       }
-      throw new ServerRefusal(response.status, message, inferCode);
+      throw new ServerRefusal(response.status, message, inferCode, extras.details);
     },
   };
 }
@@ -320,6 +345,31 @@ function errorMessage(payload: unknown): string | null {
     }
   }
   return null;
+}
+
+/** `data.code` and `data.details` of an error envelope; both absent for most refusals. */
+function errorExtras(payload: unknown): {
+  code?: string;
+  details?: Readonly<Record<string, unknown>>;
+} {
+  const data = (payload as { data?: unknown }).data;
+  if (typeof data !== 'object' || data === null) {
+    return {};
+  }
+  const { code, details } = data as { code?: unknown; details?: unknown };
+  return {
+    code: typeof code === 'string' ? code : undefined,
+    details:
+      typeof details === 'object' && details !== null && !Array.isArray(details)
+        ? (details as Record<string, unknown>)
+        : undefined,
+  };
+}
+
+/** The session-end reason of a 401: `data.code`, else `data.details.reason`. */
+function sessionEndReason(extras: ReturnType<typeof errorExtras>): SessionEndReason | undefined {
+  const named = extras.code ?? extras.details?.['reason'];
+  return named === SIGNED_IN_ELSEWHERE_CODE ? SIGNED_IN_ELSEWHERE_CODE : undefined;
 }
 
 function isAbort(error: unknown): boolean {

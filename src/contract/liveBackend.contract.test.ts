@@ -36,7 +36,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import {
-  DUPLICATE_SENTENCE,
   SERVER_MESSAGES,
   WORKER_SERVER_MESSAGES,
   punchConfirmation,
@@ -824,12 +823,19 @@ describe.skipIf(!BASE_URL)('Stockkart Team ↔ inventory-api live contract', () 
     });
   });
 
-  it('a second tap within 5 minutes is stored as a duplicate (HR R4.8)', async () => {
+  it('a second tap a moment later counts: it is the check-out (team-app-fixes R13.1)', async () => {
     const result = await punchFlow(priya).run({ directionGuess: 'OUT' });
     expect(result.kind).toBe('stored');
     const response = (result as { response: AppPunchResponse }).response;
-    expect(response).toMatchObject({ outcome: 'DUPLICATE', duplicate: true, nextDirection: 'OUT' });
-    expect((result as { lines: string[] }).lines.at(-1)).toBe(DUPLICATE_SENTENCE);
+    expect(response).toMatchObject({
+      outcome: 'STORED',
+      direction: 'OUT',
+      duplicate: false,
+      nextDirection: 'IN',
+    });
+    expect((result as { lines: string[] }).lines).toEqual([
+      punchConfirmation('OUT', response.atLocal),
+    ]);
   });
 
   it('an offline punch is queued, sent by the sync worker and stored with the phone time (HR R6.2–R6.9, R9.4)', async () => {
@@ -870,7 +876,6 @@ describe.skipIf(!BASE_URL)('Stockkart Team ↔ inventory-api live contract', () 
     const times = entries.map((e) => e.atMs);
     expect(times).toEqual([...times].sort((a, b) => b - a));
     expect(entries.filter((e) => e.flags.includes('RECORDED_OFFLINE'))).toHaveLength(1);
-    expect(entries.filter((e) => !e.counted)).toHaveLength(1);
 
     const manager = await api<{ lastPunchAt: string | null }>(
       'GET',

@@ -75,7 +75,8 @@ const EXPECTED_BACK: Record<RouteName, BackAction | ((group: RouteGroup) => Back
   Waiting: EXIT,
   Blocked: EXIT,
   Offline: EXIT,
-  // Module roots go to Home.
+  // Module roots (and the Notifications list) go to Home.
+  Notifications: ROUTES.Home,
   Attendance: ROUTES.Home,
   History: ROUTES.Home,
   Leave: ROUTES.Home,
@@ -109,6 +110,7 @@ const GROUPS_OF: Record<RouteName, readonly RouteGroup[]> = {
   Blocked: ['Blocked'],
   Offline: ['Offline'],
   Home: ['Home'],
+  Notifications: ['Home'],
   Attendance: ['Home'],
   History: ['Home'],
   Leave: ['Home'],

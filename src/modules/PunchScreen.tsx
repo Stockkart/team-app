@@ -21,6 +21,11 @@
  * signer error (danger, then `onSignerError`); `HR_APP_NOT_PAIRED` from `/me` wipes the phone and
  * calls `onUnpaired`, from a punch (already wiped by `PunchFlow`) calls `onUnpaired` (R3.2–R3.3).
  *
+ * One punch at a time: from the tap until the flow has an answer (the location read, the biometric
+ * prompt, the send and, after a stored punch, the `/me` read), and also when it throws, the button
+ * is `busy`: drawn disabled and not pressable. A second tap that arrives before the busy state
+ * has rendered is dropped by a ref, so it never starts a second flow.
+ *
  * Haptics (R12.8): `punchStored` once after a stored or queued punch, `punchRefused` once after a
  * refusal, `biometricFailed` once after a failed check; nothing else vibrates. A stored punch also
  * plays the button's ring once (`pulse`), skipped under reduce motion (R12.7).
@@ -64,7 +69,8 @@ import {
   locationCheckOf,
   locationChipFor,
   statusLineFor,
-  todayPunchesOf,
+  todaySessionsOf,
+  todayWorkedOf,
   type LocationCheck,
 } from '../punch/punchScreen';
 import type { QueuedPunch } from '../queue/PunchQueue';
@@ -96,8 +102,11 @@ export interface PunchScreenProps {
   enabled: boolean;
   /** "I have a code" (R7.2). */
   onHaveCode: () => void;
-  /** The pairing has ended and the phone is already wiped (R3.3). */
-  onUnpaired: () => void;
+  /**
+   * The pairing has ended and the phone is already wiped (R3.3). `message` is set when the employee
+   * paired another phone ("This phone was replaced by another phone.", team-app-fixes R7.3).
+   */
+  onUnpaired: (message?: string) => void;
   /** The signer failed outside the biometric check (`KEY_INVALIDATED`, `NO_KEYS`); the caller wipes. */
   onSignerError?: (code: BiometricSignerErrorCode, message: string) => void;
   testID?: string;
@@ -127,6 +136,7 @@ export function PunchScreen({
   const [stored, setStored] = useState<PairingRecord | null>(null);
   const [loading, setLoading] = useState(enabled);
   const [busy, setBusy] = useState(false);
+  const punching = useRef(false);
   const [focused, setFocused] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [queue, setQueue] = useState<QueueState>(EMPTY_QUEUE);
@@ -152,13 +162,16 @@ export function PunchScreen({
     return deps.sync.subscribe(setQueue);
   }, [deps.sync, enabled]);
 
-  const handleUnpaired = useCallback(async () => {
-    try {
-      await deps.pairingStore.wipe();
-    } finally {
-      onUnpaired();
-    }
-  }, [deps.pairingStore, onUnpaired]);
+  const handleUnpaired = useCallback(
+    async (message?: string) => {
+      try {
+        await deps.pairingStore.wipe();
+      } finally {
+        onUnpaired(message);
+      }
+    },
+    [deps.pairingStore, onUnpaired],
+  );
 
   /** R4.1b: `GET /me` for the direction and today's times; R9.3: the stored settings follow. */
   const refresh = useCallback(async () => {
@@ -177,7 +190,7 @@ export function PunchScreen({
       }
     } catch (error) {
       if (isServerRefusal(error) && error.notPaired) {
-        await handleUnpaired();
+        await handleUnpaired(error.replaced ? error.message : undefined);
         return;
       }
       if (!mounted.current) {
@@ -219,9 +232,10 @@ export function PunchScreen({
   const settings = status?.location ?? stored?.location ?? null;
 
   const onPunch = useCallback(async () => {
-    if (busy || !enabled) {
+    if (punching.current || !enabled) {
       return;
     }
+    punching.current = true;
     setBusy(true);
     try {
       const result = await deps.punchFlow.run({ directionGuess: direction });
@@ -234,6 +248,7 @@ export function PunchScreen({
         setOutcome({ tone: 'danger', ...splitMessage(messageOf(error)), untilOnline: false });
       }
     } finally {
+      punching.current = false;
       if (mounted.current) {
         setBusy(false);
       }
@@ -263,6 +278,8 @@ export function PunchScreen({
                   todayIn: result.response.todayIn,
                   todayOut: result.response.todayOut,
                   nextDirection: result.response.nextDirection,
+                  todaySessions: result.response.todaySessions,
+                  todayWorkedMinutes: result.response.todayWorkedMinutes,
                 },
           );
           await refresh();
@@ -289,12 +306,11 @@ export function PunchScreen({
           return;
         case 'unpaired':
           // PunchFlow has already wiped the phone.
-          onUnpaired();
+          onUnpaired(result.replaced ? result.message : undefined);
           return;
       }
     }
   }, [
-    busy,
     enabled,
     direction,
     deps.punchFlow,
@@ -313,7 +329,7 @@ export function PunchScreen({
 
   const today = status?.today ?? kolkataDate(new Date(clock()));
   const statusLine = statusLineFor(enabled ? status : null, queue, clock());
-  const punches = enabled ? todayPunchesOf(status) : [];
+  const shownStatus = enabled ? status : null;
   const location = locationChipFor(
     enabled ? settings : null,
     busy && settings?.locationCheck ? null : lastCheck,
@@ -387,7 +403,11 @@ export function PunchScreen({
       )}
 
       <View style={gap}>
-        <TodayCard punches={punches} testID={`${testID}-today`} />
+        <TodayCard
+          sessions={todaySessionsOf(shownStatus)}
+          workedMinutes={todayWorkedOf(shownStatus)}
+          testID={`${testID}-today`}
+        />
       </View>
 
       <View style={{ ...gap, flexDirection: 'row', flexWrap: 'wrap', gap: tokens.space.sm }}>

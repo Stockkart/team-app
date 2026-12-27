@@ -9,13 +9,10 @@ import {
   formatDuration,
   locationCheckOf,
   locationChipFor,
-  minutesOf,
   punchTone,
   statusLineFor,
-  todayPunchesOf,
-  todayRows,
-  workedDuration,
-  type TodayPunch,
+  todaySessionsOf,
+  todayWorkedOf,
 } from './punchScreen';
 
 /** 2025-04-03 09:12:07 IST = 03:42:07 UTC. */
@@ -37,51 +34,99 @@ const ME: AppStatusResponse = {
 
 const NO_QUEUE = { waiting: 0 };
 
-const IN = (time: string): TodayPunch => ({ direction: 'IN', time });
-const OUT = (time: string): TodayPunch => ({ direction: 'OUT', time });
+/** After the first check-out (two counted punches): the next punch is a check-in again. */
+const FIRST_SESSION_CLOSED: Partial<AppStatusResponse> = {
+  todayIn: '09:02',
+  todayOut: '13:01',
+  todaySessions: [{ in: '09:02', out: '13:01' }],
+  todayWorkedMinutes: 239,
+  nextDirection: 'IN',
+};
 
-describe('statusLineFor (R7.11)', () => {
-  it('"Not checked in yet" without a first punch, without a status, or for another day', () => {
+/** Back from lunch (three counted punches): checked in again, the next punch is a check-out. */
+const SECOND_SESSION_OPEN: Partial<AppStatusResponse> = {
+  todayIn: '09:02',
+  todayOut: '13:01',
+  todaySessions: [
+    { in: '09:02', out: '13:01' },
+    { in: '13:48', out: null },
+  ],
+  todayWorkedMinutes: 239,
+  nextDirection: 'OUT',
+};
+
+describe('statusLineFor (R7.11, team-app-fixes R13.1)', () => {
+  it('"Not checked in yet" without a session, without a status, or for another day', () => {
     expect(statusLineFor(ME, NO_QUEUE, NOW)).toBe('Not checked in yet');
+    expect(statusLineFor({ ...ME, todaySessions: [] }, NO_QUEUE, NOW)).toBe('Not checked in yet');
     expect(statusLineFor(null, NO_QUEUE, NOW)).toBe('Not checked in yet');
     expect(
       statusLineFor(
-        { ...ME, today: '2025-04-02', todayIn: '09:12', todayOut: '18:05', nextDirection: 'IN' },
+        {
+          ...ME,
+          today: '2025-04-02',
+          todayIn: '09:12',
+          todaySessions: [{ in: '09:12', out: null }],
+          nextDirection: 'OUT',
+        },
         NO_QUEUE,
         NOW,
       ),
     ).toBe('Not checked in yet');
   });
 
-  it('"In since 09:12" after the first IN, and again when the last punch is another IN', () => {
-    expect(statusLineFor({ ...ME, todayIn: '09:12', nextDirection: 'OUT' }, NO_QUEUE, NOW)).toBe(
-      'In since 09:12',
-    );
-    // IN 09:12, OUT (unknown), IN 14:00: the next direction is OUT, no closing OUT is known.
+  it('"In since …" while checked in (next is OUT): the newest session\u2019s check-in', () => {
     expect(
       statusLineFor(
-        { ...ME, todayIn: '09:12', todayOut: '14:00', nextDirection: 'OUT' },
+        {
+          ...ME,
+          todayIn: '09:02',
+          todaySessions: [{ in: '09:02', out: null }],
+          nextDirection: 'OUT',
+        },
+        NO_QUEUE,
+        NOW,
+      ),
+    ).toBe('In since 09:02');
+    expect(statusLineFor({ ...ME, ...SECOND_SESSION_OPEN }, NO_QUEUE, NOW)).toBe('In since 13:48');
+  });
+
+  it('"Out since 13:01 · worked 3 h 59 m" after a check-out (next is IN again): the server\u2019s total', () => {
+    expect(statusLineFor({ ...ME, ...FIRST_SESSION_CLOSED }, NO_QUEUE, NOW)).toBe(
+      'Out since 13:01 · worked 3 h 59 m',
+    );
+    // The server's worked minutes win (the break rule may have taken some off).
+    expect(
+      statusLineFor(
+        {
+          ...ME,
+          todayIn: '09:00',
+          todayOut: '18:00',
+          todaySessions: [{ in: '09:00', out: '18:00' }],
+          todayWorkedMinutes: 495,
+          nextDirection: 'IN',
+        },
+        NO_QUEUE,
+        NOW,
+      ),
+    ).toBe('Out since 18:00 · worked 8 h 15 m');
+  });
+
+  it('follows nextDirection, not the times: an old server\u2019s OUT after a check-out still reads "In since"', () => {
+    expect(
+      statusLineFor(
+        { ...ME, todayIn: '09:12', todayOut: '17:17', nextDirection: 'OUT' },
         NO_QUEUE,
         NOW,
       ),
     ).toBe('In since 09:12');
-  });
-
-  it('"Done for today · 8 h 05 m" when an OUT closed the day: last OUT − first IN, floored', () => {
     expect(
       statusLineFor(
         { ...ME, todayIn: '09:12', todayOut: '17:17', nextDirection: 'IN' },
         NO_QUEUE,
         NOW,
       ),
-    ).toBe('Done for today · 8 h 05 m');
-    expect(
-      statusLineFor(
-        { ...ME, todayIn: '09:00', todayOut: '09:00', nextDirection: 'IN' },
-        NO_QUEUE,
-        NOW,
-      ),
-    ).toBe('Done for today · 0 h 00 m');
+    ).toBe('Out since 17:17 · worked 8 h 05 m');
   });
 
   it('the waiting count takes the line while punches wait (HR-module R6.16 text)', () => {
@@ -92,18 +137,33 @@ describe('statusLineFor (R7.11)', () => {
   });
 });
 
-describe('workedDuration and todayRows (R7.11, R7.12)', () => {
-  it('is last OUT − first IN in whole minutes, undefined without a pair, never negative', () => {
-    expect(workedDuration([IN('09:12'), OUT('17:17')])).toBe(485);
-    expect(workedDuration([IN('09:12'), OUT('12:00'), IN('13:00'), OUT('18:05')])).toBe(533);
-    expect(workedDuration([IN('09:12:59'), OUT('09:13:00')])).toBe(1);
-    expect(workedDuration([])).toBeUndefined();
-    expect(workedDuration([IN('09:12')])).toBeUndefined();
-    expect(workedDuration([OUT('08:00'), IN('09:00')])).toBeUndefined();
-    expect(workedDuration([IN('09:12'), OUT('12:00'), IN('13:00')])).toBe(168);
-    // A clock that went backwards reads as 0, not a negative duration.
-    expect(workedDuration([IN('10:00'), OUT('09:00')])).toBe(0);
-    expect(workedDuration([IN('x'), OUT('09:00')])).toBeUndefined();
+describe('todaySessionsOf and todayWorkedOf (team-app-fixes R13.7)', () => {
+  it('reads the server\u2019s sessions, every one of them, oldest first', () => {
+    expect(todaySessionsOf(null)).toEqual([]);
+    expect(todaySessionsOf(ME)).toEqual([]);
+    expect(todaySessionsOf({ ...ME, ...SECOND_SESSION_OPEN })).toEqual([
+      { in: '09:02', out: '13:01' },
+      { in: '13:48', out: null },
+    ]);
+  });
+
+  it('reads an older server without todaySessions as one session [todayIn, todayOut]', () => {
+    expect(todaySessionsOf({ ...ME, todayIn: '09:12', nextDirection: 'OUT' })).toEqual([
+      { in: '09:12', out: null },
+    ]);
+    expect(todaySessionsOf({ ...ME, todayIn: '09:12', todayOut: '18:05' })).toEqual([
+      { in: '09:12', out: '18:05' },
+    ]);
+  });
+
+  it('worked: the server\u2019s minutes, else Σ complete sessions, null without one', () => {
+    expect(todayWorkedOf({ ...ME, ...SECOND_SESSION_OPEN })).toBe(239);
+    expect(todayWorkedOf({ ...ME, ...SECOND_SESSION_OPEN, todayWorkedMinutes: undefined })).toBe(
+      239,
+    );
+    expect(todayWorkedOf({ ...ME, todayIn: '09:12', todayOut: '17:17' })).toBe(485);
+    expect(todayWorkedOf({ ...ME, todaySessions: [{ in: '09:02', out: null }] })).toBeNull();
+    expect(todayWorkedOf(null)).toBeNull();
   });
 
   it('formats a duration as "{h} h {mm} m"', () => {
@@ -111,46 +171,6 @@ describe('workedDuration and todayRows (R7.11, R7.12)', () => {
     expect(formatDuration(0)).toBe('0 h 00 m');
     expect(formatDuration(61.9)).toBe('1 h 01 m');
     expect(formatDuration(-5)).toBe('0 h 00 m');
-  });
-
-  it('one row per IN with the OUT that follows it, or none', () => {
-    expect(todayRows([])).toEqual([]);
-    expect(todayRows([IN('09:12')])).toEqual([{ in: '09:12', out: null }]);
-    expect(todayRows([IN('09:12'), OUT('18:05')])).toEqual([{ in: '09:12', out: '18:05' }]);
-    expect(todayRows([IN('09:12'), OUT('12:00'), IN('13:00')])).toEqual([
-      { in: '09:12', out: '12:00' },
-      { in: '13:00', out: null },
-    ]);
-    // Two INs in a row: the first stays open; an OUT with no open IN before it has no row.
-    expect(todayRows([IN('09:12'), IN('13:00'), OUT('18:05')])).toEqual([
-      { in: '09:12', out: null },
-      { in: '13:00', out: '18:05' },
-    ]);
-    expect(todayRows([OUT('08:00'), IN('09:00')])).toEqual([{ in: '09:00', out: null }]);
-  });
-
-  it('todayPunchesOf reads the /me answer: first IN, then the last punch by the next direction', () => {
-    expect(todayPunchesOf(null)).toEqual([]);
-    expect(todayPunchesOf(ME)).toEqual([]);
-    expect(todayPunchesOf({ ...ME, todayIn: '09:12', nextDirection: 'OUT' })).toEqual([
-      IN('09:12'),
-    ]);
-    expect(
-      todayPunchesOf({ ...ME, todayIn: '09:12', todayOut: '18:05', nextDirection: 'IN' }),
-    ).toEqual([IN('09:12'), OUT('18:05')]);
-    expect(
-      todayPunchesOf({ ...ME, todayIn: '09:12', todayOut: '14:00', nextDirection: 'OUT' }),
-    ).toEqual([IN('09:12'), IN('14:00')]);
-  });
-
-  it('minutesOf parses HH:mm and HH:mm:ss and rejects anything else', () => {
-    expect(minutesOf('09:12')).toBe(552);
-    expect(minutesOf('09:12:59')).toBe(552);
-    expect(minutesOf('00:00')).toBe(0);
-    expect(minutesOf('23:59')).toBe(1439);
-    expect(minutesOf('24:00')).toBeNull();
-    expect(minutesOf('9:60')).toBeNull();
-    expect(minutesOf('—')).toBeNull();
   });
 });
 

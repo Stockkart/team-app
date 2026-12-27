@@ -13,15 +13,18 @@
  * in both of its states over scripted `/me`, queue and signer fakes.
  *
  * The test files must mock `react-native-safe-area-context`, `expo-secure-store`, `expo-crypto`,
- * `expo-haptics` (the check-in screen's haptics) and `@react-navigation/native` (`useFocusEffect`)
- * before importing this module; `vi.mock` is file-scoped, so it cannot live here.
+ * `expo-haptics` (the check-in screen's haptics), `@react-navigation/native` (`useFocusEffect`)
+ * and `expo-camera` (the pairing screen's scanner, imported at load) before importing this
+ * module; `vi.mock` is file-scoped, so it cannot live here.
  */
-import { screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { vi } from 'vitest';
 
 import type {
   AppStatusResponse,
+  ClaimPairingResponse,
+  PairingBootstrap,
   PunchResponse,
   WorkerProfileResponse,
 } from '@stockkart/attendance-protocol';
@@ -37,6 +40,7 @@ import type { PairingEnded } from '../src/app/pairingEnded';
 import type { ShellActions } from '../src/app/useAppState';
 import { HistoryCache } from '../src/history/HistoryCache';
 import { WorkerHomeScreen } from '../src/home/HomeScreen';
+import { NotificationsScreen } from '../src/home/NotificationsScreen';
 import { t } from '../src/i18n';
 import { BlockedScreen } from '../src/join/BlockedScreen';
 import { JoinShopScreen } from '../src/join/JoinShopScreen';
@@ -47,14 +51,21 @@ import { LeaveModule } from '../src/modules/LeaveModule';
 import { MarkRequestModule } from '../src/modules/MarkRequestModule';
 import { NoticesModule } from '../src/modules/NoticesModule';
 import { PayModule } from '../src/modules/PayModule';
+import { CodeAttemptLockout } from '../src/pairing/CodeAttemptLockout';
+import { PairingFlow } from '../src/pairing/PairingFlow';
+import { PayslipCache } from '../src/pay/PayslipCache';
 import { CompleteProfileScreen } from '../src/profile/CompleteProfileScreen';
 import { EditDetailsScreen } from '../src/profile/EditDetailsScreen';
 import { ProfileScreen } from '../src/profile/ProfileScreen';
 import { MemoryDatabase } from '../src/queue/memoryDb';
+import { ConsentScreen } from '../src/screens/ConsentScreen';
+import { PairScreen } from '../src/screens/PairScreen';
+import { FakeBiometricSigner } from '../src/signer/FakeBiometricSigner';
 import type { QueueState } from '../src/queue/SyncWorker';
 import { AuthStore, type StoredAccount, type StoredWorkerState } from '../src/state/authStore';
 import type { CachedNotification } from '../src/state/NotificationsCache';
 import type { PairingRecord, SecureStorage } from '../src/state/pairingStore';
+import { UnreadNotices } from '../src/state/UnreadNotices';
 import { harness as joinHarness, PROFILE, REQUEST, SHOP } from './join-harness';
 
 export interface ScreenCase {
@@ -239,14 +250,17 @@ function accountDeps(overrides: Record<string, unknown> = {}): AppDeps {
   } as unknown as AppDeps;
 }
 
-function signIn(sessionEnded: boolean): ScreenCase {
+function signIn(sessionEnded: boolean, signedInElsewhere = false): ScreenCase {
   return {
-    name: `SignIn${sessionEnded ? ' · session ended' : ''}`,
+    name: `SignIn${sessionEnded ? ' · session ended' : ''}${
+      signedInElsewhere ? ' · signed in elsewhere' : ''
+    }`,
     element: () => (
       <SignInScreen
         deps={accountDeps()}
         shell={shellActions()}
         sessionEnded={sessionEnded}
+        signedInElsewhere={signedInElsewhere}
         onCreateAccount={vi.fn()}
         onGoogleNeedsSignup={vi.fn()}
       />
@@ -356,14 +370,167 @@ function home(state: StoredWorkerState, isOffline: boolean, label: string): Scre
           profile={PROFILE}
           offline={isOffline}
           onOpenModule={vi.fn()}
+          onOpenNotifications={vi.fn()}
           now={() => NOW}
         />
       );
     },
-    ready: () => screen.findByTestId('home-banners-n1'),
+    // the unread rows show only as the bell's count (no banners on Home)
+    ready: () => screen.findByTestId('home-bell-badge'),
     primaryButtons: 0,
   };
 }
+
+/** The bell's list: one unread and one read row; Mark all read is the primary button. */
+const notifications: ScreenCase = {
+  name: 'Notifications',
+  element: () => {
+    const h = joinHarness({
+      unread: [
+        ...UNREAD,
+        {
+          id: 'n0',
+          text: 'Your payslip for April 2025 is ready.',
+          type: 'PAYSLIP_READY',
+          createdAt: '2025-05-02T08:00:00Z',
+          read: true,
+        },
+      ],
+    });
+    return (
+      <NotificationsScreen
+        deps={h.deps}
+        shell={h.shell}
+        onBack={vi.fn()}
+        onOpenModule={vi.fn()}
+        onOpenMarkRequest={vi.fn()}
+      />
+    );
+  },
+  ready: () => screen.findByTestId('notifications-mark-all'),
+  primaryButtons: 1,
+};
+
+const notificationsEmpty: ScreenCase = {
+  name: 'Notifications · none',
+  element: () => {
+    const h = joinHarness();
+    return (
+      <NotificationsScreen
+        deps={h.deps}
+        shell={h.shell}
+        onBack={vi.fn()}
+        onOpenModule={vi.fn()}
+        onOpenMarkRequest={vi.fn()}
+      />
+    );
+  },
+  ready: () => screen.findByTestId('notifications-empty'),
+  primaryButtons: 0,
+};
+
+const CLAIM: ClaimPairingResponse = {
+  claimToken: 'claim-token-1',
+  shopName: SHOP.shopName,
+  employeeName: 'Priya Sharma',
+  consent: {
+    version: 1,
+    kind: 'RECONSENT_REQUIRED',
+    recorded: ['Your check-in and check-out time', 'How far from the shop you were'],
+    neverRecorded: ['Your fingerprint', 'Your face'],
+    visibility: ["The shop's managers can see your attendance"],
+  },
+};
+
+const BOOTSTRAP: PairingBootstrap = { ...PAIRING, consentVersion: 1 };
+
+/** The pairing flow over a scripted pairing client and the fake signer. */
+function pairingFlow(): PairingFlow {
+  return new PairingFlow({
+    client: {
+      claim: vi.fn(async () => CLAIM),
+      complete: vi.fn(async () => BOOTSTRAP),
+      abandon: vi.fn(async () => ({ abandoned: true })),
+    },
+    signer: new FakeBiometricSigner(),
+    store: {
+      installationId: vi.fn(async () => '0f8fad5b-d9cb-469f-a165-70867728950e'),
+      save: vi.fn(async () => undefined),
+    },
+    device: { os: 'ANDROID', osVersion: '13', phoneModel: 'Redmi Note 11', appVersion: '0.1.2' },
+    lockout: new CodeAttemptLockout(),
+  });
+}
+
+const pair: ScreenCase = {
+  name: 'Pair',
+  element: () => (
+    <PairScreen
+      flow={pairingFlow()}
+      onIdentityConfirmed={vi.fn()}
+      onBack={vi.fn()}
+      showScanner={false}
+    />
+  ),
+  ready: () => screen.findByTestId('screen-pair'),
+  primaryButtons: 1,
+};
+
+const pairConfirm: ScreenCase = {
+  name: 'Pair · is this you',
+  element: () => (
+    <PairScreen
+      flow={pairingFlow()}
+      onIdentityConfirmed={vi.fn()}
+      onBack={vi.fn()}
+      showScanner={false}
+      identity={{ shopName: SHOP.shopName, employeeName: 'Priya Sharma' }}
+    />
+  ),
+  ready: async () => {
+    const field = await screen.findByLabelText(t('pairing.codeLabel'));
+    fireEvent.change(field, { target: { value: 'ABCD2345' } });
+    fireEvent.click(screen.getByTestId('pair-continue'));
+    await screen.findByTestId('screen-pair-confirm');
+  },
+  primaryButtons: 1,
+};
+
+function consentElement() {
+  return (
+    <ConsentScreen
+      params={{
+        mode: 'pairing',
+        claimToken: CLAIM.claimToken,
+        code: 'ABCD2345',
+        consent: CLAIM.consent,
+        shopName: CLAIM.shopName,
+        employeeName: CLAIM.employeeName,
+      }}
+      flow={pairingFlow()}
+      onPaired={vi.fn()}
+      onDeclined={vi.fn()}
+      onBack={vi.fn()}
+    />
+  );
+}
+
+const consent: ScreenCase = {
+  name: 'Consent',
+  element: consentElement,
+  ready: () => screen.findByTestId('screen-consent'),
+  primaryButtons: 1,
+};
+
+const paired: ScreenCase = {
+  name: 'Consent · paired',
+  element: consentElement,
+  ready: async () => {
+    fireEvent.click(await screen.findByTestId('consent-agree'));
+    await screen.findByTestId('screen-paired');
+  },
+  primaryButtons: 1,
+};
 
 function punchDeps(record: PairingRecord | null, me: AppStatusResponse | Error = ME): AppDeps {
   let stored = record;
@@ -594,6 +761,7 @@ function noticeDeps(): AppDeps {
       ]),
       readNotice: vi.fn(async () => ({ read: true })),
     },
+    unreadNotices: new UnreadNotices(),
   } as unknown as AppDeps;
 }
 
@@ -724,7 +892,9 @@ function payDeps(): AppDeps {
       })),
       payQuery: vi.fn(async () => ({ sent: true })),
     },
-    payslipFiles: { saveAndShare: vi.fn(async () => undefined) },
+    payslipFiles: { share: vi.fn(async () => undefined) },
+    payslipCache: new PayslipCache(new MemoryDatabase(), { now: () => NOW }),
+    authStore: new AuthStore({ storage: memoryStorage() }),
     openUrl: vi.fn(async () => undefined),
   } as unknown as AppDeps;
 }
@@ -806,29 +976,49 @@ function profile(server: Partial<WorkerProfileResponse>, label: string): ScreenC
   };
 }
 
-const editDetails: ScreenCase = {
-  name: 'EditDetails',
-  element: () => (
-    <EditDetailsScreen
-      deps={accountDeps({
-        account: {
-          updateProfile: vi.fn(),
-          uploadPhoto: vi.fn(),
-          deletePhoto: vi.fn(),
-          imageSource: vi.fn(async (photoUrl: string) => ({
-            uri: `https://api.test.invalid${photoUrl}`,
-            headers: { Authorization: 'Bearer tok' },
-          })),
-        },
-      })}
-      shell={shellActions()}
-      profile={ACCOUNT}
-      onDone={vi.fn()}
-    />
-  ),
-  ready: () => screen.findByTestId('screen-edit-details'),
-  primaryButtons: 1,
-};
+function editDetails(pending: boolean): ScreenCase {
+  return {
+    name: pending ? 'EditDetails · waiting for approval' : 'EditDetails',
+    element: () => (
+      <EditDetailsScreen
+        deps={accountDeps({
+          account: {
+            profile: vi.fn(async () => ({
+              name: ACCOUNT.name,
+              phone: ACCOUNT.phone,
+              email: ACCOUNT.email,
+              profileRequested: false,
+              pairingState: 'PAIRED',
+              pendingChange: pending
+                ? {
+                    id: 'pc1',
+                    employeeId: 'e1',
+                    requested: { name: 'Priya S', phone: '9876543211' },
+                    before: { name: ACCOUNT.name, phone: ACCOUNT.phone },
+                    status: 'PENDING',
+                    createdAt: '2026-12-08T05:30:00Z',
+                  }
+                : null,
+            })),
+            withdrawProfileChange: vi.fn(),
+            updateProfile: vi.fn(),
+            uploadPhoto: vi.fn(),
+            deletePhoto: vi.fn(),
+            imageSource: vi.fn(async (photoUrl: string) => ({
+              uri: `https://api.test.invalid${photoUrl}`,
+              headers: { Authorization: 'Bearer tok' },
+            })),
+          },
+        })}
+        shell={shellActions()}
+        profile={ACCOUNT}
+        onDone={vi.fn()}
+      />
+    ),
+    ready: () => screen.findByTestId(pending ? 'edit-details-pending' : 'screen-edit-details'),
+    primaryButtons: 1,
+  };
+}
 
 const completeProfile: ScreenCase = {
   name: 'CompleteProfile',
@@ -842,6 +1032,7 @@ const completeProfile: ScreenCase = {
 export const SCREEN_CASES: readonly ScreenCase[] = [
   signIn(false),
   signIn(true),
+  signIn(true, true),
   createAccount,
   phoneAndPhoto,
   phoneAndPhotoUpdate,
@@ -852,8 +1043,14 @@ export const SCREEN_CASES: readonly ScreenCase[] = [
   blocked('staff_no_employee'),
   home(ACTIVE, false, 'active'),
   home({ ...ACTIVE, modules: [...ACTIVE.modules, 'PAYSLIPS'] }, true, 'offline, unknown module'),
+  notifications,
+  notificationsEmpty,
   attendance(null),
   attendance(PAIRING),
+  pair,
+  pairConfirm,
+  consent,
+  paired,
   history,
   leave,
   askLeave,
@@ -867,6 +1064,7 @@ export const SCREEN_CASES: readonly ScreenCase[] = [
   payQuery,
   profile({}, 'paired'),
   profile({ profileRequested: true }, 'details requested'),
-  editDetails,
+  editDetails(false),
+  editDetails(true),
   completeProfile,
 ];

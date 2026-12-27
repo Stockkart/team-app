@@ -56,6 +56,7 @@ import {
   LeaveModule,
   MarkRequestModule,
   NoticesModule,
+  NotificationsScreen,
   PayModule,
   OfflineScreen,
   PairScreen,
@@ -214,6 +215,7 @@ function signedOutGroup(route: Extract<AppRoute, { name: 'SignedOut' }>, ctx: Gr
               deps={deps}
               shell={shell}
               sessionEnded={route.sessionEnded}
+              signedInElsewhere={route.endReason === 'SIGNED_IN_ELSEWHERE'}
               onCreateAccount={() => navigation.navigate(ROUTES.CreateAccount)}
               onGoogleNeedsSignup={(params) => navigation.navigate(ROUTES.PhoneAndPhoto, params)}
             />
@@ -351,6 +353,20 @@ function homeGroup(route: Extract<AppRoute, { name: 'Home' }>, ctx: GroupContext
               profile={profile}
               offline={route.offline}
               onOpenModule={(key) => navigation.navigate(MODULE_ROUTE[key])}
+              onOpenNotifications={() => navigation.navigate(ROUTES.Notifications)}
+            />
+          </Refocus>
+        )}
+      </Stack.Screen>
+      <Stack.Screen name={ROUTES.Notifications}>
+        {({ navigation }) => (
+          <Refocus shell={shell}>
+            <NotificationsScreen
+              deps={deps}
+              shell={shell}
+              onBack={() => navigation.popTo(ROUTES.Home)}
+              onOpenModule={(key) => navigation.navigate(MODULE_ROUTE[key])}
+              onOpenMarkRequest={() => navigation.navigate(ROUTES.MarkRequest)}
             />
           </Refocus>
         )}
@@ -379,6 +395,7 @@ function homeGroup(route: Extract<AppRoute, { name: 'Home' }>, ctx: GroupContext
               employeeName: profile?.name ?? state.employee?.name ?? '',
             }}
             onIdentityConfirmed={(params) => navigation.navigate(ROUTES.Consent, params)}
+            onBack={() => navigation.popTo(ROUTES.Attendance)}
           />
         )}
       </Stack.Screen>
@@ -394,6 +411,7 @@ function homeGroup(route: Extract<AppRoute, { name: 'Home' }>, ctx: GroupContext
               navigation.popTo(ROUTES.Attendance);
             }}
             onDeclined={() => navigation.popTo(ROUTES.Pair)}
+            onBack={() => navigation.popTo(ROUTES.Pair)}
           />
         )}
       </Stack.Screen>

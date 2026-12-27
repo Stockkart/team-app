@@ -1,9 +1,10 @@
 /**
  * The Notices module (team-app-requests-notices R3.3): the worker's notices, an important unread
  * one first, unread marked New; opening one shows the text and marks it read once; placeholders
- * while loading, the empty and not-reachable lines.
+ * while loading, the empty and not-reachable lines; the "N unread" line and the shared count Home's
+ * badge reads, lowered the moment a notice is opened.
  *
- * **Validates: Requirements R3.3; team-app-ux U1, U2**
+ * **Validates: Requirements R3.3; team-app-ux U1, U2; team-app-fixes R3**
  */
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -15,6 +16,7 @@ import { NotReachable } from '../api/transport';
 import type { AppDeps } from '../app/deps';
 import type { ShellActions } from '../app/useAppState';
 import { t } from '../i18n';
+import { UnreadNotices } from '../state/UnreadNotices';
 import { noticeLine, noticeOrder, NoticesModule, sentAtText } from './NoticesModule';
 
 vi.mock('react-native-safe-area-context', () => ({
@@ -53,10 +55,15 @@ function harness(answer: WorkerNoticeResponse[] | Error | Promise<WorkerNoticeRe
     confirm: vi.fn(async () => true),
   };
   const onBack = vi.fn();
+  const unreadNotices = new UnreadNotices();
   renderThemed(
-    <NoticesModule deps={{ account } as unknown as AppDeps} shell={shell} onBack={onBack} />,
+    <NoticesModule
+      deps={{ account, unreadNotices } as unknown as AppDeps}
+      shell={shell}
+      onBack={onBack}
+    />,
   );
-  return { account, shell, onBack };
+  return { account, shell, onBack, unreadNotices };
 }
 
 describe('helpers', () => {
@@ -124,5 +131,23 @@ describe('NoticesModule', () => {
     harness(new NotReachable('CONNECTION'));
     expect(await screen.findByTestId('notices-error')).toBeTruthy();
     expect(screen.queryByTestId('notices-loading')).toBeNull();
+  });
+
+  it('says how many are unread and lowers that count, and the one Home reads, the moment a notice is opened (team-app-fixes R3)', async () => {
+    const h = harness([notice('n1'), notice('n2'), notice('n3', { read: true })]);
+    expect((await screen.findByTestId('notices-unread')).textContent).toBe('2 unread');
+    expect(h.unreadNotices.get()).toBe(2);
+
+    fireEvent.click(screen.getByTestId('notice-n1'));
+    // At once, before the server has answered the read call.
+    expect(h.unreadNotices.get()).toBe(1);
+    fireEvent.click(screen.getByTestId('notice-back'));
+    expect((await screen.findByTestId('notices-unread')).textContent).toBe('1 unread');
+
+    fireEvent.click(screen.getByTestId('notice-n2'));
+    expect(h.unreadNotices.get()).toBe(0);
+    fireEvent.click(screen.getByTestId('notice-back'));
+    await screen.findByTestId('notices-list');
+    expect(screen.queryByTestId('notices-unread')).toBeNull();
   });
 });

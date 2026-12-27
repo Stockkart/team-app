@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   ASK_MANAGER_TO_MARK,
-  DUPLICATE_SENTENCE,
   FLAG_SENTENCES,
+  PHONE_REPLACED,
+  PHONE_REPLACED_BY_ANOTHER,
   REFUSALS_ENDING_WITH_ASK_MANAGER,
   SAVED_OFFLINE,
   SERVER_MESSAGES,
@@ -110,9 +111,6 @@ describe('confirmation screen (R4.7, R4.8)', () => {
       expect(flagSentence(flag)).toBe(sentence);
     }
     expect(flagSentence('SOME_NEW_FLAG')).toBe('Some new flag — your manager will see this');
-    expect(DUPLICATE_SENTENCE).toBe(
-      "This is a duplicate of your earlier punch, so today's times did not change",
-    );
   });
 });
 
@@ -122,5 +120,13 @@ describe('offline (R6.3, R6.16)', () => {
     expect(waitingToSendLine(0)).toBeNull();
     expect(waitingToSendLine(1)).toBe('1 punch waiting to be sent');
     expect(waitingToSendLine(2)).toBe('2 punches waiting to be sent');
+  });
+});
+
+describe('replaced phone (team-app-fixes R7.3)', () => {
+  it('has its own line, apart from the generic not-paired texts', () => {
+    expect(PHONE_REPLACED_BY_ANOTHER).toBe('This phone was replaced by another phone.');
+    expect(PHONE_REPLACED_BY_ANOTHER).not.toBe(PHONE_REPLACED);
+    expect(Object.values(SERVER_MESSAGES)).not.toContain(PHONE_REPLACED_BY_ANOTHER);
   });
 });

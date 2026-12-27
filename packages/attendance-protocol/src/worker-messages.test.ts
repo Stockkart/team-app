@@ -3,6 +3,9 @@ import { SERVER_MESSAGES } from './messages.js';
 import {
   OAUTH_ACCOUNT_NOT_FOUND,
   OAUTH_ACCOUNT_NOT_FOUND_CODE,
+  SIGNED_IN_ELSEWHERE,
+  SIGNED_IN_ELSEWHERE_CODE,
+  SIGNED_IN_ELSEWHERE_CODE_NUMBER,
   TOO_MANY_ATTEMPTS_WORKER,
   WORKER_ERROR_CODE_NUMBERS,
   WORKER_SERVER_MESSAGES,
@@ -112,6 +115,14 @@ describe('worker server refusal texts', () => {
     expect(Object.values(WORKER_SERVER_MESSAGES)).not.toContain(OAUTH_ACCOUNT_NOT_FOUND);
     expect(Object.values(SERVER_MESSAGES)).not.toContain(OAUTH_ACCOUNT_NOT_FOUND);
     expect(OAUTH_ACCOUNT_NOT_FOUND.trim()).toBe(OAUTH_ACCOUNT_NOT_FOUND);
+  });
+
+  it('4011 SIGNED_IN_ELSEWHERE mirrors the Java text and sits in the user range', () => {
+    expect(SIGNED_IN_ELSEWHERE).toBe('You signed in on another phone.');
+    expect(SIGNED_IN_ELSEWHERE_CODE).toBe('SIGNED_IN_ELSEWHERE');
+    expect(SIGNED_IN_ELSEWHERE_CODE_NUMBER).toBe(4011);
+    expect(Object.values(WORKER_ERROR_CODE_NUMBERS)).not.toContain(4011);
+    expect(Object.values(WORKER_SERVER_MESSAGES)).not.toContain(SIGNED_IN_ELSEWHERE);
   });
 
   it('fills the employee code into the two templates (R4.5)', () => {

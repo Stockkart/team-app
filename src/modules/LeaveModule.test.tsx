@@ -19,7 +19,14 @@ import { NotReachable, ServerRefusal } from '../api/transport';
 import type { AppDeps } from '../app/deps';
 import type { ShellActions } from '../app/useAppState';
 import { t } from '../i18n';
-import { balanceLine, daysText, LeaveModule, rangeText, workingDaysText } from './LeaveModule';
+import {
+  actionFor,
+  balanceLine,
+  daysText,
+  LeaveModule,
+  rangeText,
+  workingDaysText,
+} from './LeaveModule';
 
 vi.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
@@ -103,6 +110,7 @@ function harness(
     ),
     requestLeave: answer(options.send ?? request('r3')),
     cancelLeave: vi.fn(async (id: string) => request(id, { status: 'CANCELLED' })),
+    withdrawLeaveCancel: vi.fn(async (id: string) => request(id, { status: 'APPROVED' })),
   };
   const deps = { account } as unknown as AppDeps;
   const shell: ShellActions = {
@@ -196,6 +204,55 @@ describe('LeaveModule list', () => {
     expect(h.account.cancelLeave).not.toHaveBeenCalled();
   });
 
+  it('maps each status to what a tap does (team-app-fixes R8)', () => {
+    expect(actionFor('PENDING')).toBe('cancel');
+    expect(actionFor('APPROVED')).toBe('askCancel');
+    expect(actionFor('CANCEL_REQUESTED')).toBe('withdraw');
+    expect(actionFor('REJECTED')).toBeNull();
+    expect(actionFor('CANCELLED')).toBeNull();
+  });
+
+  it('asks to cancel approved leave, and the list shows "Cancellation requested" (R8.2)', async () => {
+    const approved = request('r5', { status: 'APPROVED' });
+    const h = harness({ leave: { ...LEAVE, requests: [approved] } });
+    h.account.cancelLeave.mockImplementation(async (id: string) =>
+      request(id, { status: 'CANCEL_REQUESTED' }),
+    );
+    fireEvent.click(await screen.findByTestId('leave-request-r5'));
+    await waitFor(() => expect(h.account.cancelLeave).toHaveBeenCalledWith('r5'));
+    expect(h.shell.confirm).toHaveBeenCalledWith(
+      expect.objectContaining({
+        question: t('leave.askCancelQuestion'),
+        confirmLabel: t('leave.askCancelConfirm'),
+      }),
+    );
+    expect(await screen.findByText(t('leave.cancelRequested'))).toBeTruthy();
+  });
+
+  it('withdraws a cancellation request; the approver note on a kept leave is shown (R8.4, R8.5)', async () => {
+    const asked = request('r6', { status: 'CANCEL_REQUESTED', cancelReason: 'Trip off' });
+    const kept = request('r7', {
+      status: 'APPROVED',
+      cancelDecisionNote: 'Stock count week',
+      fromDate: '2026-12-20',
+      toDate: '2026-12-20',
+      days: 1,
+    });
+    const h = harness({ leave: { ...LEAVE, requests: [asked, kept] } });
+    const row = await screen.findByTestId('leave-request-r6');
+    expect(within(row).getByText(t('leave.statusCancelRequested'))).toBeTruthy();
+    expect(
+      within(screen.getByTestId('leave-request-r7')).getByText(/Note: Stock count week/),
+    ).toBeTruthy();
+    fireEvent.click(row);
+    await waitFor(() => expect(h.account.withdrawLeaveCancel).toHaveBeenCalledWith('r6'));
+    expect(h.account.cancelLeave).not.toHaveBeenCalled();
+    expect(h.shell.confirm).toHaveBeenCalledWith(
+      expect.objectContaining({ question: t('leave.withdrawCancelQuestion') }),
+    );
+    expect(await screen.findByText(t('leave.cancelWithdrawn'))).toBeTruthy();
+  });
+
   it('says so when the server cannot be reached', async () => {
     harness({ leave: new NotReachable('CONNECTION') });
     expect(await screen.findByText(t('leave.notReachable'))).toBeTruthy();
@@ -262,6 +319,30 @@ describe('LeaveModule ask form', () => {
     fireEvent.click(await screen.findByTestId('leave-ask'));
     fireEvent.click(await screen.findByTestId('ask-leave-type-casual'));
     expect(await screen.findByText(/Not enough Casual left/)).toBeTruthy();
+    fireEvent.click(screen.getByTestId('leave-send'));
+    expect(h.account.requestLeave).not.toHaveBeenCalled();
+  });
+
+  it('stops a run over "max days in a row" with the preview\'s sentence (team-app-fixes R9.3)', async () => {
+    const h = harness({
+      preview: {
+        days: 2,
+        paid: true,
+        available: 9,
+        exceedsBalance: false,
+        leaveYear: '2026',
+        maxConsecutiveDays: 3,
+        consecutiveDays: 4,
+        blocked: true,
+        blockedCode: 'HR_LEAVE_MAX_CONSECUTIVE',
+        blockedMessage: 'Casual leave: at most 3 days in a row',
+      },
+    });
+    fireEvent.click(await screen.findByTestId('leave-ask'));
+    fireEvent.click(await screen.findByTestId('ask-leave-type-casual'));
+    expect((await screen.findByTestId('ask-leave-preview')).textContent).toContain(
+      'Casual leave: at most 3 days in a row',
+    );
     fireEvent.click(screen.getByTestId('leave-send'));
     expect(h.account.requestLeave).not.toHaveBeenCalled();
   });

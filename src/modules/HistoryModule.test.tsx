@@ -99,7 +99,6 @@ describe('HistoryModule (R6.7, R7.9)', () => {
           localTime: '09:30',
           direction: 'IN',
           flags: [],
-          counted: true,
         },
       ],
       '2025-03-04',

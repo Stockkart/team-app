@@ -41,6 +41,7 @@ export const EXIT_ROUTES: readonly RouteName[] = [
 
 /** The module roots: back goes to Home. */
 export const MODULE_ROUTES: readonly RouteName[] = [
+  ROUTES.Notifications,
   ROUTES.Attendance,
   ROUTES.History,
   ROUTES.Leave,

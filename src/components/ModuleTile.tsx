@@ -7,6 +7,9 @@
  * `warningSoft`. `large` is the full-width 96 dp band the Attendance tile uses; `half` is a 112 dp
  * square. The tile is a `button` to TalkBack and announces "label. status line".
  *
+ * A `badge` puts a red count on the icon circle's corner (the Notices tile's unread notices,
+ * team-app-fixes R3.1); its `label` joins the TalkBack text ("Notices. 2 unread").
+ *
  * The `unknown` variant is the tile for a module the server lists but this app version does not
  * know (R6.6): it always draws the `warningSoft` circle; tapping it shows "Update the app to use
  * this." as the status line, announces it, and calls `onPress` so the screen can count or log it;
@@ -19,6 +22,7 @@ import { t } from '../i18n';
 import { useTheme, type ColorToken } from '../theme';
 import { talkbackLabel } from './a11y';
 import { AppText } from './AppText';
+import { Badge, badgeText } from './Badge';
 import { Icon, type IconName } from './Icon';
 import { TILE_HALF_SIZE, TILE_ICON_CIRCLE, TILE_ICON_SIZE, TILE_LARGE_HEIGHT } from './layout';
 import { elevatedCard } from './surfaces';
@@ -52,6 +56,8 @@ export interface ModuleTileProps {
   variant?: 'module' | 'unknown';
   /** The icon circle's tint; `brandSoft` by default, always `warningSoft` for `unknown`. */
   tint?: ModuleTileTint;
+  /** A red count on the icon; nothing at 0. `label` is what TalkBack adds ("2 unread"). */
+  badge?: { count: number; label: string };
   testID?: string;
 }
 
@@ -70,6 +76,7 @@ export function ModuleTile({
   onPress,
   variant = 'module',
   tint = 'brandSoft',
+  badge,
   testID,
 }: ModuleTileProps) {
   const { tokens, scheme } = useTheme();
@@ -109,7 +116,10 @@ export function ModuleTile({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={moduleTileLabel(label, line)}
+      accessibilityLabel={talkbackLabel(
+        moduleTileLabel(label, line),
+        badge && badgeText(badge.count) !== null ? badge.label : undefined,
+      )}
       onPress={press}
       style={face}
       testID={testID}
@@ -125,6 +135,11 @@ export function ModuleTile({
         }}
       >
         <Icon name={icon} size={TILE_ICON_SIZE} color={ICON_ON_TINT[circle]} />
+        {badge ? (
+          <View style={{ position: 'absolute', top: -tokens.space.xs, right: -tokens.space.xs }}>
+            <Badge count={badge.count} testID={testID ? `${testID}-badge` : undefined} />
+          </View>
+        ) : null}
       </View>
       <View
         style={large ? { marginLeft: tokens.space.md, flex: 1 } : { marginTop: tokens.space.sm }}

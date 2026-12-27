@@ -17,6 +17,7 @@ import { NotAuthenticated, NotReachable, ServerRefusal } from '../api/transport'
 import { STRINGS_EN } from '../i18n';
 import { AuthStore, type StoredAccount } from '../state/authStore';
 import { PairingStore, type SecureStorage } from '../state/pairingStore';
+import { UnreadNotices } from '../state/UnreadNotices';
 import { staticTheme, ThemeContext } from '../theme';
 import { RootNavigator } from './RootNavigator';
 
@@ -180,6 +181,8 @@ function harness(): Harness {
     foreground: appStateForeground,
     onPairingEnded: () => () => undefined,
     appVersion: '1.0.0 (1)',
+    // Home's Notices badge reads it (team-app-fixes R3).
+    unreadNotices: new UnreadNotices(),
   } as unknown as AppDeps;
   return {
     deps,
@@ -362,10 +365,12 @@ describe('RootNavigator (worker-app task 13.4)', () => {
     });
     fireEvent.click(within(focused()).getByRole('button', { name: 'Continue' }));
 
-    expect((await within(focused()).findByTestId('pair-employee-name')).textContent).toBe(
+    expect((await within(focused()).findByTestId('pair-employee-name-label')).textContent).toBe(
       ACCOUNT.name,
     );
-    expect(within(focused()).getByTestId('pair-shop-name').textContent).toBe('Sri Ganesh Stores');
+    expect(within(focused()).getByTestId('pair-shop-name-label').textContent).toBe(
+      'Sri Ganesh Stores',
+    );
     expect(within(focused()).queryByText('Ravi Kumar')).toBeNull();
     expect(within(focused()).queryByText('Sharma Stores')).toBeNull();
     expect(submitCode).toHaveBeenCalledTimes(1);
@@ -430,6 +435,19 @@ describe('RootNavigator (worker-app task 13.4)', () => {
     expect(await h.authStore.lastState()).toMatchObject({ state: 'ACTIVE' });
     expect(await h.pairingStore.load()).toMatchObject({ pairingId: PAIRING.pairingId });
     expect(await h.authStore.pairingOwnerUserId()).toBe('u1');
+  });
+
+  it('a 401 because the account signed in on another phone says so on Sign in (team-app-fixes R7.2)', async () => {
+    await signedIn(h);
+    h.workerState.mockRejectedValueOnce(
+      new NotAuthenticated('You signed in on another phone.', 'SIGNED_IN_ELSEWHERE'),
+    );
+    renderNavigator(h.deps);
+    await waitForRoute('SignIn');
+    expect(within(focused()).getByTestId('sign-in-session-ended').textContent).toContain(
+      'You signed in on another phone.',
+    );
+    expect(await h.authStore.accessToken()).toBeNull();
   });
 
   describe('an account without a phone (R1.10, R1.11, R6.8; DD20)', () => {

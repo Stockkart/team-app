@@ -23,6 +23,7 @@ export { JoinShopScreen, type JoinShopScreenProps } from '../join/JoinShopScreen
 export { WaitingScreen, type WaitingScreenProps } from '../join/WaitingScreen';
 export { BlockedScreen, type BlockedScreenProps } from '../join/BlockedScreen';
 export { WorkerHomeScreen, type WorkerHomeScreenProps } from '../home/HomeScreen';
+export { NotificationsScreen, type NotificationsScreenProps } from '../home/NotificationsScreen';
 export { AttendanceModule, type AttendanceModuleProps } from '../modules/AttendanceModule';
 export { HistoryModule, type HistoryModuleProps } from '../modules/HistoryModule';
 export { LeaveModule, type LeaveModuleProps } from '../modules/LeaveModule';
@@ -39,14 +40,9 @@ export {
 // --- HR-module screens (pairing; the punch home and history list behind the modules) ---
 export { PAIR_ROUTE, PairScreen } from './PairScreen';
 export type { PairRouteParams, PairingConsentParams } from './PairScreen';
-export { CONSENT_HEADINGS, CONSENT_ROUTE, ConsentScreen, PAIRED_TITLE } from './ConsentScreen';
+export { CONSENT_ROUTE, ConsentScreen } from './ConsentScreen';
 export type { ConsentRouteParams } from './ConsentScreen';
-export {
-  DUPLICATE_PUNCH,
-  HISTORY_FROM_CACHE,
-  HistoryScreen,
-  lastUpdatedLine,
-} from './HistoryScreen';
+export { HISTORY_FROM_CACHE, HistoryScreen, lastUpdatedLine } from './HistoryScreen';
 export type { HistoryScreenDeps, HistoryScreenProps } from './HistoryScreen';
 export { REMOVE_PHONE, REMOVE_PHONE_CONFIRM, SettingsScreen } from './SettingsScreen';
 export type { SettingsScreenDeps, SettingsScreenProps } from './SettingsScreen';

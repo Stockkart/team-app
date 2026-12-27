@@ -172,7 +172,7 @@ export class PunchQueue {
   }
 
   /**
-   * The server answered the punch (stored, duplicate or replayed): the row is deleted, in the
+   * The server answered the punch (stored or replayed): the row is deleted, in the
    * same transaction as `record`, when given, so the answer is never recorded with the punch
    * still queued, nor the punch dropped with the answer unrecorded (R6.7, R9.5). True when a
    * row was deleted.

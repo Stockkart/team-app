@@ -545,7 +545,7 @@ describe('Avatar (R11.5)', () => {
 });
 
 describe('Icon', () => {
-  it('has the module glyphs and the ones the cards, chips, banners, rows and the photo picker lead with', () => {
+  it('has the module glyphs and the ones the cards, chips, banners, rows, the photo picker and the top bar lead with', () => {
     expect(ICON_NAMES).toEqual([
       'fingerprint',
       'history',
@@ -566,6 +566,8 @@ describe('Icon', () => {
       'arrowOut',
       'calendar',
       'back',
+      'eye',
+      'eyeOff',
     ]);
   });
 

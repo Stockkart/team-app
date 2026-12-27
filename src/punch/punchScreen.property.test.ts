@@ -1,29 +1,23 @@
-// Task 20.2 — the check-in screen's pure rules (design "Check-in screen", R7.11, R7.12), the three
-// properties the design marks (P):
+// Task 20.2 — the check-in screen's pure rules (design "Check-in screen", R7.11, R7.12), reworked
+// for team-app-fixes Wave 3 (R13.1, R13.7: punches alternate IN, OUT, IN, OUT):
 //
-// - `statusLineFor` yields exactly one of the four R7.11 texts, and the waiting count wins;
-// - `workedDuration` is last OUT − first counted IN floored to the minute, never negative and
-//   `undefined` without a pair;
-// - `todayRows` has one row per IN, carrying the OUT that follows it or none ("—").
+// - `statusLineFor` yields exactly one of its texts for any answer, and the waiting count wins;
+// - on a day as the server sends it (sessions, `nextDirection` by the count), the line follows
+//   `nextDirection`: checked in → "In since" the newest check-in; checked out → "Out since" the
+//   last check-out with the day's worked time;
+// - `todaySessionsOf` / `todayWorkedOf` give every session and Σ (out − in) over complete ones.
 //
 // The expected texts are literal templates here, not `t()`, so the strings file cannot vouch for
-// itself. Reference implementations are written the plain way (a scan, a filter) so a slip in the
-// production rule shows up as a counter-example.
+// itself. The reference day is built the plain way (sorted minutes paired two by two).
 //
-// **Validates: Requirements 7.11, 7.12**
+// **Validates: Requirements 7.11, 7.12, team-app-fixes R13.1, R13.7**
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
+import type { AttendanceSession } from '@stockkart/attendance-protocol';
+
 import { kolkataDate } from '../history/kolkataDates';
-import {
-  minutesOf,
-  statusLineFor,
-  todayPunchesOf,
-  todayRows,
-  workedDuration,
-  type TodayPunch,
-  type TodayStatus,
-} from './punchScreen';
+import { statusLineFor, todaySessionsOf, todayWorkedOf, type TodayStatus } from './punchScreen';
 
 const NUM_RUNS = 300;
 
@@ -31,39 +25,79 @@ const NUM_RUNS = 300;
 // Generators
 // ---------------------------------------------------------------------------------------------
 
+function hhmm(minute: number): string {
+  return `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(
+    2,
+    '0',
+  )}`;
+}
+
 /** A server `HH:mm`, any minute of the day. */
-const clockTime: fc.Arbitrary<string> = fc
-  .tuple(fc.integer({ min: 0, max: 23 }), fc.integer({ min: 0, max: 59 }))
-  .map(([h, m]) => `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`);
+const clockTime: fc.Arbitrary<string> = fc.integer({ min: 0, max: 1439 }).map(hhmm);
 
-/** `HH:mm:ss`: the second is floored away by the rule. */
-const clockTimeWithSeconds: fc.Arbitrary<string> = fc
-  .tuple(clockTime, fc.integer({ min: 0, max: 59 }))
-  .map(([hm, s]) => `${hm}:${String(s).padStart(2, '0')}`);
-
-const punch: fc.Arbitrary<TodayPunch> = fc.record({
-  direction: fc.constantFrom<'IN' | 'OUT'>('IN', 'OUT'),
-  time: fc.oneof(clockTime, clockTimeWithSeconds),
-});
-
-/** Any sequence of counted punches, in order of the day, including sequences no server would send. */
-const punches: fc.Arbitrary<TodayPunch[]> = fc.array(punch, { maxLength: 8 });
+/** The counted punches of one day as minutes, strictly increasing. */
+const dayMinutes: fc.Arbitrary<number[]> = fc
+  .uniqueArray(fc.integer({ min: 0, max: 1439 }), { maxLength: 9 })
+  .map((xs) => [...xs].sort((a, b) => a - b));
 
 /** An instant in 2025 in whole seconds. */
 const instant: fc.Arbitrary<number> = fc
   .integer({ min: Date.UTC(2025, 0, 1), max: Date.UTC(2025, 11, 31, 23, 59, 59) })
   .map((ms) => ms - (ms % 1000));
 
-/** A `/me` answer for the day of `nowMs`, or for another day, with any of the four time shapes. */
-function statusFor(nowMs: number): fc.Arbitrary<TodayStatus | null> {
+interface ServerDay {
+  status: TodayStatus;
+  sessions: AttendanceSession[];
+  worked: number | null;
+}
+
+/** The day as the Wave 3 server answers it: alternating directions, sessions, the count rule. */
+function serverDay(today: string, minutes: readonly number[], sendWorked: boolean): ServerDay {
+  const sessions: AttendanceSession[] = [];
+  let worked: number | null = null;
+  for (let i = 0; i < minutes.length; i += 2) {
+    const out = i + 1 < minutes.length ? minutes[i + 1] : null;
+    sessions.push({ in: hhmm(minutes[i]), out: out === null ? null : hhmm(out) });
+    if (out !== null) {
+      worked = (worked ?? 0) + (out - minutes[i]);
+    }
+  }
+  const lastEven =
+    minutes.length >= 2 ? minutes[minutes.length - (minutes.length % 2 === 0 ? 1 : 2)] : null;
+  return {
+    status: {
+      today,
+      todayIn: minutes.length > 0 ? hhmm(minutes[0]) : null,
+      todayOut: lastEven === null ? null : hhmm(lastEven),
+      todaySessions: sessions,
+      ...(sendWorked ? { todayWorkedMinutes: worked } : {}),
+      nextDirection: minutes.length % 2 === 0 ? 'IN' : 'OUT',
+    },
+    sessions,
+    worked,
+  };
+}
+
+/** Any answer, including shapes no server would send (old server, empty strings, other day). */
+function anyStatus(nowMs: number): fc.Arbitrary<TodayStatus | null> {
   const sameDay = kolkataDate(nowMs);
   const otherDay = fc.constantFrom('2024-12-31', '2026-01-01', '1999-01-01');
+  const session = fc.record({
+    in: clockTime,
+    out: fc.oneof(fc.constant(null), fc.constant(undefined), clockTime),
+  });
   return fc.oneof(
     fc.constant(null),
     fc.record({
       today: fc.oneof({ weight: 3, arbitrary: fc.constant(sameDay) }, otherDay),
       todayIn: fc.oneof(fc.constant(null), fc.constant(undefined), fc.constant(''), clockTime),
       todayOut: fc.oneof(fc.constant(null), fc.constant(undefined), fc.constant(''), clockTime),
+      todaySessions: fc.oneof(
+        fc.constant(undefined),
+        fc.constant(null),
+        fc.array(session, { maxLength: 4 }),
+      ),
+      todayWorkedMinutes: fc.oneof(fc.constant(undefined), fc.constant(null), fc.nat(900)),
       nextDirection: fc.constantFrom<'IN' | 'OUT'>('IN', 'OUT'),
     }),
   );
@@ -74,47 +108,28 @@ const queue: fc.Arbitrary<{ waiting: number }> = fc.record({
 });
 
 // ---------------------------------------------------------------------------------------------
-// Reference rules
+// Reference texts
 // ---------------------------------------------------------------------------------------------
 
 const NOT_CHECKED_IN = /^Not checked in yet$/;
 const IN_SINCE = /^In since (\d{2}:\d{2})$/;
-const DONE = /^Done for today · (\d+) h (\d{2}) m$/;
+const OUT_SINCE = /^Out since (\d{2}:\d{2})$/;
+const OUT_SINCE_WORKED = /^Out since (\d{2}:\d{2}) · worked (\d+) h (\d{2}) m$/;
 const WAITING = /^(\d+) punch(es)? waiting to be sent$/;
-const FOUR = [NOT_CHECKED_IN, IN_SINCE, DONE, WAITING];
-
-/** last OUT after the first IN, minus the first IN, in minutes; `undefined` without the pair. */
-function referenceWorked(list: readonly TodayPunch[]): number | undefined {
-  const firstIn = list.findIndex((p) => p.direction === 'IN');
-  if (firstIn < 0) {
-    return undefined;
-  }
-  const outs = list
-    .map((p, i) => ({ p, i }))
-    .filter(({ p, i }) => i > firstIn && p.direction === 'OUT');
-  if (outs.length === 0) {
-    return undefined;
-  }
-  const start = minutesOf(list[firstIn].time);
-  const end = minutesOf(outs[outs.length - 1].p.time);
-  if (start === null || end === null) {
-    return undefined;
-  }
-  return Math.max(0, end - start);
-}
+const ALL = [NOT_CHECKED_IN, IN_SINCE, OUT_SINCE, OUT_SINCE_WORKED, WAITING];
 
 // ---------------------------------------------------------------------------------------------
 // Properties
 // ---------------------------------------------------------------------------------------------
 
-describe('Property: statusLineFor is exactly one of the four texts and the waiting count wins (R7.11)', () => {
-  it('matches exactly one of the four templates for any status, queue and instant', () => {
+describe('Property: statusLineFor is exactly one of its texts and the waiting count wins (R7.11)', () => {
+  it('matches exactly one template for any status, queue and instant', () => {
     fc.assert(
       fc.property(
-        instant.chain((nowMs) => fc.tuple(fc.constant(nowMs), statusFor(nowMs), queue)),
+        instant.chain((nowMs) => fc.tuple(fc.constant(nowMs), anyStatus(nowMs), queue)),
         ([nowMs, status, q]) => {
           const line = statusLineFor(status, q, nowMs);
-          const matches = FOUR.filter((re) => re.test(line));
+          const matches = ALL.filter((re) => re.test(line));
           expect(matches, line).toHaveLength(1);
         },
       ),
@@ -125,7 +140,7 @@ describe('Property: statusLineFor is exactly one of the four texts and the waiti
   it('with punches waiting the line is the waiting count, whatever /me says', () => {
     fc.assert(
       fc.property(
-        instant.chain((nowMs) => fc.tuple(fc.constant(nowMs), statusFor(nowMs))),
+        instant.chain((nowMs) => fc.tuple(fc.constant(nowMs), anyStatus(nowMs))),
         fc.integer({ min: 1, max: 50 }),
         ([nowMs, status], waiting) => {
           const line = statusLineFor(status, { waiting }, nowMs);
@@ -138,109 +153,50 @@ describe('Property: statusLineFor is exactly one of the four texts and the waiti
       { numRuns: NUM_RUNS },
     );
   });
-
-  it('without waiting punches the line follows the day: none → not checked in; a closing OUT → done with the worked time; else in since the first IN', () => {
-    fc.assert(
-      fc.property(
-        instant.chain((nowMs) => fc.tuple(fc.constant(nowMs), statusFor(nowMs))),
-        ([nowMs, status]) => {
-          const line = statusLineFor(status, { waiting: 0 }, nowMs);
-          const list = status && status.today === kolkataDate(nowMs) ? todayPunchesOf(status) : [];
-          if (list.length === 0) {
-            expect(line).toMatch(NOT_CHECKED_IN);
-            return;
-          }
-          const worked = referenceWorked(list);
-          if (worked !== undefined && status?.nextDirection === 'IN') {
-            const match = DONE.exec(line);
-            expect(match, line).not.toBeNull();
-            expect(Number(match?.[1]) * 60 + Number(match?.[2])).toBe(worked);
-          } else {
-            expect(line).toBe(`In since ${list[0].time}`);
-          }
-        },
-      ),
-      { numRuns: NUM_RUNS },
-    );
-  });
 });
 
-describe('Property: workedDuration is last OUT − first IN, floored to the minute, never negative, undefined without a pair (R7.11)', () => {
-  it('agrees with the reference rule and is never negative', () => {
+describe('Property: on a server day the line follows nextDirection (team-app-fixes R13.1)', () => {
+  it('none → not checked in; odd → in since the newest check-in; even → out since the last check-out with Σ sessions', () => {
     fc.assert(
-      fc.property(punches, (list) => {
-        const worked = workedDuration(list);
-        expect(worked).toBe(referenceWorked(list));
-        if (worked !== undefined) {
-          expect(worked).toBeGreaterThanOrEqual(0);
-          expect(Number.isInteger(worked)).toBe(true);
+      fc.property(instant, dayMinutes, fc.boolean(), (nowMs, minutes, sendWorked) => {
+        const day = serverDay(kolkataDate(nowMs), minutes, sendWorked);
+        const line = statusLineFor(day.status, { waiting: 0 }, nowMs);
+        if (minutes.length === 0) {
+          expect(line).toMatch(NOT_CHECKED_IN);
+        } else if (minutes.length % 2 === 1) {
+          expect(line).toBe(`In since ${hhmm(minutes[minutes.length - 1])}`);
+        } else {
+          const match = OUT_SINCE_WORKED.exec(line);
+          expect(match, line).not.toBeNull();
+          expect(match?.[1]).toBe(hhmm(minutes[minutes.length - 1]));
+          expect(Number(match?.[2]) * 60 + Number(match?.[3])).toBe(day.worked);
         }
-      }),
-      { numRuns: NUM_RUNS },
-    );
-  });
-
-  it('is undefined exactly when no OUT follows the first IN', () => {
-    fc.assert(
-      fc.property(punches, (list) => {
-        const firstIn = list.findIndex((p) => p.direction === 'IN');
-        const hasPair = firstIn >= 0 && list.slice(firstIn + 1).some((p) => p.direction === 'OUT');
-        expect(workedDuration(list) === undefined).toBe(!hasPair);
-      }),
-      { numRuns: NUM_RUNS },
-    );
-  });
-
-  it('ignores the seconds: HH:mm:ss and HH:mm of the same minute give the same duration', () => {
-    fc.assert(
-      fc.property(clockTime, clockTime, fc.integer({ min: 0, max: 59 }), (a, b, s) => {
-        const withSeconds = [
-          { direction: 'IN' as const, time: `${a}:${String(s).padStart(2, '0')}` },
-          { direction: 'OUT' as const, time: `${b}:${String(59 - s).padStart(2, '0')}` },
-        ];
-        const plain = [
-          { direction: 'IN' as const, time: a },
-          { direction: 'OUT' as const, time: b },
-        ];
-        expect(workedDuration(withSeconds)).toBe(workedDuration(plain));
       }),
       { numRuns: NUM_RUNS },
     );
   });
 });
 
-describe('Property: todayRows has one row per IN with the following OUT or none (R7.12)', () => {
-  it('one row per IN, in order, each carrying that IN time', () => {
+describe('Property: todaySessionsOf and todayWorkedOf (team-app-fixes R13.7)', () => {
+  it('every session as sent, oldest first; worked = Σ complete sessions when the server leaves it out', () => {
     fc.assert(
-      fc.property(punches, (list) => {
-        const rows = todayRows(list);
-        const ins = list.filter((p) => p.direction === 'IN').map((p) => p.time);
-        expect(rows.map((r) => r.in)).toEqual(ins);
+      fc.property(dayMinutes, fc.boolean(), (minutes, sendWorked) => {
+        const day = serverDay('2025-04-03', minutes, sendWorked);
+        expect(todaySessionsOf(day.status)).toEqual(day.sessions);
+        expect(todaySessionsOf(day.status)).toHaveLength(Math.ceil(minutes.length / 2));
+        expect(todayWorkedOf(day.status)).toBe(day.worked);
       }),
       { numRuns: NUM_RUNS },
     );
   });
 
-  it('a row\u2019s OUT is the first OUT after its IN and before the next IN; none when there is none', () => {
+  it('the server\u2019s worked minutes win over the sum (the break rule may take some off)', () => {
     fc.assert(
-      fc.property(punches, (list) => {
-        const rows = todayRows(list);
-        let row = 0;
-        for (let i = 0; i < list.length; i += 1) {
-          if (list[i].direction !== 'IN') {
-            continue;
-          }
-          let expected: string | null = null;
-          for (let j = i + 1; j < list.length && list[j].direction !== 'IN'; j += 1) {
-            if (list[j].direction === 'OUT') {
-              expected = list[j].time;
-              break;
-            }
-          }
-          expect(rows[row].out).toBe(expected);
-          row += 1;
-        }
-        expect(row).toBe(rows.length);
+      fc.property(dayMinutes, fc.nat(900), (minutes, serverWorked) => {
+        const day = serverDay('2025-04-03', minutes, false);
+        expect(todayWorkedOf({ ...day.status, todayWorkedMinutes: serverWorked })).toBe(
+          serverWorked,
+        );
       }),
       { numRuns: NUM_RUNS },
     );

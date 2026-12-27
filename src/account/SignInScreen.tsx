@@ -47,6 +47,8 @@ import { signInErrors } from './validation';
 export interface SignInScreenProps extends ShellScreenProps {
   /** The token was cleared because the server said the session ended: the R9.3 line is shown. */
   sessionEnded: boolean;
+  /** The session ended because the account signed in on another phone (team-app-fixes R7.2). */
+  signedInElsewhere?: boolean;
   onCreateAccount: () => void;
   /**
    * Google succeeded but no Stockkart account exists for it (`OAUTH_ACCOUNT_NOT_FOUND`, R1.10):
@@ -61,6 +63,7 @@ export function SignInScreen({
   deps,
   shell,
   sessionEnded,
+  signedInElsewhere = false,
   onCreateAccount,
   onGoogleNeedsSignup,
 }: SignInScreenProps) {
@@ -157,7 +160,7 @@ export function SignInScreen({
       {sessionEnded ? (
         <View style={{ marginBottom: tokens.space.md }}>
           <StatusCard
-            title={t('signIn.sessionEnded')}
+            title={signedInElsewhere ? t('signIn.signedInElsewhere') : t('signIn.sessionEnded')}
             tone="warning"
             testID="sign-in-session-ended"
           />

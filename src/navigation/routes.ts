@@ -41,6 +41,7 @@ export const ROUTES = {
   Offline: 'Offline',
   // Home and its modules
   Home: 'Home',
+  Notifications: 'Notifications',
   Attendance: 'Attendance',
   History: 'History',
   Leave: 'Leave',
@@ -110,6 +111,7 @@ export type RootStackParamList = {
   Blocked: undefined;
   Offline: undefined;
   Home: undefined;
+  Notifications: undefined;
   Attendance: undefined;
   History: undefined;
   Leave: undefined;

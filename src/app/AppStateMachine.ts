@@ -6,7 +6,7 @@
  * | Stored                     | Answer              | Route                                        |
  * | -------------------------- | ------------------- | -------------------------------------------- |
  * | no token                   | any                 | `SignedOut`, whatever the stored pairing (R1.1, D11) |
- * | token                      | `not_authenticated` | `SignedOut`, `sessionEnded`; token cleared, everything else kept (R9.3) |
+ * | token                      | `not_authenticated` | `SignedOut`, `sessionEnded` (+ `endReason`); token cleared, everything else kept (R9.3) |
  * | token, account phone empty | `not_reachable` or `state` (any `state.state`) | `NeedsPhone`: the phone step in `update` mode (R1.11, DD20) |
  * | token, last state ACTIVE   | `not_reachable`     | `Home` offline, from the last state (R6.7)   |
  * | token, anything else       | `not_reachable`     | `Offline` with Retry                         |
@@ -38,6 +38,7 @@
  */
 import { normalisePhone, type WorkerStateResponse } from '@stockkart/attendance-protocol';
 
+import type { SessionEndReason } from '../api/transport';
 import { toStoredState, type StoredWorkerState, type WorkerStateLike } from '../state/authStore';
 import type { PairingRecord } from '../state/pairingStore';
 
@@ -64,8 +65,11 @@ export interface StoredRecord {
 /** The server's answer to `GET /hr/worker/me`, or why there is none. */
 export type ServerAnswer =
   | { kind: 'state'; state: WorkerStateResponse | WorkerStateLike }
-  /** 401 with the envelope: the session is over (R9.3). */
-  | { kind: 'not_authenticated' }
+  /**
+   * 401 with the envelope: the session is over (R9.3). `reason` is `SIGNED_IN_ELSEWHERE` when the
+   * account signed in on another phone (team-app-fixes R7.2).
+   */
+  | { kind: 'not_authenticated'; reason?: SessionEndReason }
   /** No answer: timeout, connection, 5xx or a bad envelope (R6.1). */
   | { kind: 'not_reachable' };
 
@@ -80,6 +84,8 @@ export type AppRoute =
       name: 'SignedOut';
       /** The token was cleared because the server said "not authenticated" (R9.3 line). */
       sessionEnded: boolean;
+      /** Why, when the server said: the account signed in on another phone (R7.2). */
+      endReason?: SessionEndReason;
     }
   /**
    * Signed in, but the account has no phone stored (R1.11, DD20): the phone step in `update`
@@ -121,7 +127,9 @@ export function resolve(stored: StoredRecord, answer: ServerAnswer): Resolution 
   if (answer.kind === 'not_authenticated') {
     // Only the token goes; pairing, queue and last state stay for the next sign-in (R9.3).
     return {
-      route: { name: 'SignedOut', sessionEnded: true },
+      route: answer.reason
+        ? { name: 'SignedOut', sessionEnded: true, endReason: answer.reason }
+        : { name: 'SignedOut', sessionEnded: true },
       stored: { ...stored, token: null },
     };
   }

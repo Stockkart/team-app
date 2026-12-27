@@ -91,6 +91,21 @@ describe('resolve: not authenticated (R9.3)', () => {
     expect(after.lastState).toBe(before.lastState);
     expect(after.pairing).toBe(before.pairing);
   });
+
+  it('keeps the reason when the account signed in on another phone (team-app-fixes R7.2)', () => {
+    const before = stored({ lastState: ACTIVE_STORED, pairing: PAIRING });
+    const { route, stored: after } = resolve(before, {
+      kind: 'not_authenticated',
+      reason: 'SIGNED_IN_ELSEWHERE',
+    });
+    expect(route).toEqual({
+      name: 'SignedOut',
+      sessionEnded: true,
+      endReason: 'SIGNED_IN_ELSEWHERE',
+    });
+    expect(after.token).toBeNull();
+    expect(after.pairing).toBe(before.pairing);
+  });
 });
 
 describe('resolve: not reachable (R6.7)', () => {

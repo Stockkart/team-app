@@ -1,0 +1,57 @@
+/**
+ * Where tapping a notification goes (R10.1; team-app-fixes R2.2), for Home's banners and the
+ * Notifications screen alike. Pure.
+ *
+ * - a profile request → Profile (R8.7);
+ * - a notice → Notices (team-app-requests-notices R3.3);
+ * - a leave decision, a decision on a cancellation request, or "ask for leave before …" → Leave
+ *   (payroll-cycle P3.1, team-app-fixes R8.4);
+ * - a decision on a name/phone change → Profile (team-app-fixes R10.3);
+ * - "your attendance moved to a new phone" → Attendance, which shows whether this phone is still
+ *   paired (team-app-fixes R7.3);
+ * - an attendance request decision → Mark request;
+ * - "your payslip is ready" / "your salary was paid" → My pay (team-app-pay A3.3);
+ * - anything else (a join approval, a row for approvers, a type this version does not know) →
+ *   `null`: the caller
+ *   re-reads the state, which decides the screen.
+ */
+import type { ModuleKey } from '@stockkart/attendance-protocol';
+
+export type NotificationTarget = ModuleKey | 'MARK_REQUEST';
+
+const TARGETS: Readonly<Record<string, NotificationTarget>> = {
+  PROFILE_REQUESTED: 'PROFILE',
+  NOTICE: 'NOTICES',
+  LEAVE_APPROVED: 'LEAVE',
+  LEAVE_REJECTED: 'LEAVE',
+  LEAVE_DEADLINE_SOON: 'LEAVE',
+  LEAVE_CANCEL_APPROVED: 'LEAVE',
+  LEAVE_CANCEL_KEPT: 'LEAVE',
+  PROFILE_CHANGE_APPROVED: 'PROFILE',
+  PROFILE_CHANGE_REJECTED: 'PROFILE',
+  DEVICE_REPLACED: 'ATTENDANCE',
+  ATTENDANCE_REQUEST_APPROVED: 'MARK_REQUEST',
+  ATTENDANCE_REQUEST_REJECTED: 'MARK_REQUEST',
+  PAYSLIP_READY: 'PAY',
+  SALARY_PAID: 'PAY',
+};
+
+export function notificationTarget(type: string | null | undefined): NotificationTarget | null {
+  if (!type || !Object.prototype.hasOwnProperty.call(TARGETS, type)) {
+    return null;
+  }
+  return TARGETS[type];
+}
+
+/** Opens what a notification is about through the screen's navigation callbacks. */
+export function openTarget(
+  target: NotificationTarget,
+  onOpenModule: (key: ModuleKey) => void,
+  onOpenMarkRequest: () => void,
+): void {
+  if (target === 'MARK_REQUEST') {
+    onOpenMarkRequest();
+  } else {
+    onOpenModule(target);
+  }
+}

@@ -51,10 +51,12 @@ import type {
   JoinRequestSelfResponse,
   LeavePreviewResponse,
   LeaveRequestResponse,
+  MarkAllNotificationsReadResponse,
   MarkNotificationReadResponse,
   MyLeaveResponse,
   PairingBootstrap,
   PayQueryRequest,
+  ProfileChangeRequestResponse,
   PunchResponse,
   RequestLeaveRequest,
   ShopLookupResponse,
@@ -218,10 +220,13 @@ export const ACCOUNT_ROUTES = {
   abandon: '/hr/worker/pairings/abandon',
   punches: '/hr/worker/punches',
   profile: '/hr/worker/profile',
+  withdrawProfileChange: '/hr/worker/profile/change-request/withdraw',
   leave: '/hr/worker/leave',
   leaveRequests: '/hr/worker/leave-requests',
   leavePreview: '/hr/worker/leave-requests/preview',
   cancelLeave: (id: string) => `/hr/worker/leave-requests/${encodeURIComponent(id)}/cancel`,
+  withdrawLeaveCancel: (id: string) =>
+    `/hr/worker/leave-requests/${encodeURIComponent(id)}/cancel/withdraw`,
   attendanceRequests: '/hr/worker/attendance-requests',
   withdrawAttendance: (id: string) =>
     `/hr/worker/attendance-requests/${encodeURIComponent(id)}/withdraw`,
@@ -234,6 +239,7 @@ export const ACCOUNT_ROUTES = {
   payQueries: '/hr/worker/pay-queries',
   notifications: '/hr/worker/notifications',
   markRead: (id: string) => `/hr/worker/notifications/${encodeURIComponent(id)}/read`,
+  markAllRead: '/hr/worker/notifications/read-all',
   photo: '/users/me/photo',
   accountProfile: '/users/me/profile',
 } as const;
@@ -382,10 +388,18 @@ export class AccountClient {
     return this.session<WorkerProfileResponse>('GET', ACCOUNT_ROUTES.profile);
   }
 
-  /** Edit details: name and phone on the account and the linked employee (R8.2). */
+  /**
+   * Edit details: name and phone (R8.2). With a linked employee nothing is applied yet: the answer
+   * keeps the values in force and carries the change in `pendingChange` (team-app-fixes R10).
+   */
   updateProfile(request: UpdateWorkerProfileRequest): Promise<WorkerProfileResponse> {
     const body: UpdateWorkerProfileRequest = { name: request.name, phone: request.phone };
     return this.session<WorkerProfileResponse>('PUT', ACCOUNT_ROUTES.profile, { body });
+  }
+
+  /** Withdraw the name/phone change waiting for approval (team-app-fixes R10). */
+  withdrawProfileChange(): Promise<ProfileChangeRequestResponse> {
+    return this.session<ProfileChangeRequestResponse>('POST', ACCOUNT_ROUTES.withdrawProfileChange);
   }
 
   /**
@@ -469,11 +483,19 @@ export class AccountClient {
     return this.session<LeaveRequestResponse>('POST', ACCOUNT_ROUTES.leaveRequests, { body });
   }
 
-  /** Cancel an own pending or approved request. */
+  /**
+   * Cancel an own request: a pending one is cancelled at once, an approved one becomes
+   * `CANCEL_REQUESTED` until an approver decides (team-app-fixes R8).
+   */
   cancelLeave(id: string): Promise<LeaveRequestResponse> {
     return this.session<LeaveRequestResponse>('POST', ACCOUNT_ROUTES.cancelLeave(id), {
       body: {},
     });
+  }
+
+  /** Withdraw an own cancellation request: the leave is approved again (R8.5). */
+  withdrawLeaveCancel(id: string): Promise<LeaveRequestResponse> {
+    return this.session<LeaveRequestResponse>('POST', ACCOUNT_ROUTES.withdrawLeaveCancel(id));
   }
 
   // ---- attendance requests (team-app-requests-notices R2) ----
@@ -566,6 +588,11 @@ export class AccountClient {
       'POST',
       ACCOUNT_ROUTES.markRead(notificationId),
     );
+  }
+
+  /** Every unread notification of the account read, in one call (team-app-fixes R12.1). */
+  markAllRead(): Promise<MarkAllNotificationsReadResponse> {
+    return this.session<MarkAllNotificationsReadResponse>('POST', ACCOUNT_ROUTES.markAllRead);
   }
 
   // ---- photos the app draws ----

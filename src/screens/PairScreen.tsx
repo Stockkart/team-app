@@ -1,9 +1,3 @@
-/* eslint-disable react/jsx-no-literals, no-restricted-syntax --
- * HR-module screen written before the strings layer and the token file (task 12.3). It holds text
- * and colour literals that the Stockkart Team app rules forbid; the rules stay live for every new screen.
- * The Stockkart Team app reuses this screen as is for "I have a code" (over `WorkerPairingClient`, with the
- * account's names through `identity`, worker-app R7.2); the header stays until the pairing screens
- * themselves are restyled, which no worker-app task asks for. */
 /**
  * The app's first screen (R2.6): scan the QR code or type the 8 characters, then confirm "Yes,
  * this is me" against the shop and employee name the server returned. Every decision is made by
@@ -17,6 +11,10 @@
  *
  * "Yes, this is me" hands over to `ConsentScreen` through `onIdentityConfirmed`; "No, this isn't
  * me" abandons the code and returns to the code field.
+ *
+ * Drawn on the kit (team-app-fixes R1): `Screen` with the top bar (its back arrow is `onBack`), the
+ * hint, the camera, the code `FormField`, the notice card and one `PrimaryButton` in the footer,
+ * which shows its busy state while a request runs (no spinner over the screen).
  *
  * Route name and params are exported for the navigator (task 13.2):
  *
@@ -32,15 +30,17 @@
  * ```
  */
 import { useCallback, useEffect, useState } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { PAIRING_CODE_LENGTH, normalisePairingCode } from '@stockkart/attendance-protocol';
 import type { ClaimPairingResponse } from '@stockkart/attendance-protocol';
 
+import { AppText, FormField, PrimaryButton, Screen, SecondaryButton } from '../components';
+import { t } from '../i18n';
+import { useTheme } from '../theme';
 import { lockoutCountdown } from '../pairing/CodeAttemptLockout';
 import type { PairingFlow, SubmitCodeResult } from '../pairing/PairingFlow';
 import type { ConsentRouteParams } from './ConsentScreen';
-import { BigButton, NoticeBox, ScreenFrame } from './PairingWidgets';
+import { NamesCard, PairingNotice } from './PairingWidgets';
 import { QrScanner } from './QrScanner';
 
 /** Route name in the root stack. */
@@ -56,6 +56,8 @@ interface PairScreenProps {
   flow: PairingFlow;
   /** "Yes, this is me": open `ConsentScreen` with these params. */
   onIdentityConfirmed: (params: PairingConsentParams) => void;
+  /** The top bar's back arrow: leave pairing (the hardware back does the same, `backAction`). */
+  onBack: () => void;
   /** Hide the camera (tests, or a phone without one). Default: shown. */
   showScanner?: boolean;
   /**
@@ -71,7 +73,7 @@ type Notice = { message: string; retry: boolean } | null;
 type Phase =
   | { kind: 'enter' }
   | { kind: 'busy' }
-  | { kind: 'confirm'; code: string; claim: ClaimPairingResponse };
+  | { kind: 'confirm'; code: string; claim: ClaimPairingResponse; declining?: boolean };
 
 /** Longest text the field accepts: 8 characters plus separators the worker may type ("ABCD-EFGH"). */
 const INPUT_MAX_LENGTH = PAIRING_CODE_LENGTH + 3;
@@ -79,9 +81,11 @@ const INPUT_MAX_LENGTH = PAIRING_CODE_LENGTH + 3;
 export function PairScreen({
   flow,
   onIdentityConfirmed,
+  onBack,
   showScanner = true,
   identity,
 }: PairScreenProps) {
+  const { tokens } = useTheme();
   const [typed, setTyped] = useState('');
   const [phase, setPhase] = useState<Phase>({ kind: 'enter' });
   const [notice, setNotice] = useState<Notice>(null);
@@ -119,7 +123,7 @@ export function PairScreen({
           message:
             error instanceof Error && error.message
               ? error.message
-              : 'Something went wrong. Try again.',
+              : t('common.somethingWentWrong'),
           retry: true,
         });
         return;
@@ -160,9 +164,9 @@ export function PairScreen({
     [flow, submit],
   );
 
-  async function declineIdentity(claimToken: string) {
-    setPhase({ kind: 'busy' });
-    await flow.decline(claimToken);
+  async function declineIdentity(confirm: Extract<Phase, { kind: 'confirm' }>) {
+    setPhase({ ...confirm, declining: true });
+    await flow.decline(confirm.claim.claimToken);
     setTyped('');
     setNotice(null);
     setPhase({ kind: 'enter' });
@@ -172,39 +176,43 @@ export function PairScreen({
     const { claim, code } = phase;
     const shopName = identity?.shopName ?? claim.shopName;
     const employeeName = identity?.employeeName ?? claim.employeeName;
+    const declining = phase.declining === true;
     return (
-      <ScreenFrame title="Is this you?">
-        <View style={styles.names}>
-          <Text style={styles.nameLabel}>Shop</Text>
-          <Text style={styles.name} testID="pair-shop-name">
-            {shopName}
-          </Text>
-          <Text style={styles.nameLabel}>Employee</Text>
-          <Text style={styles.name} testID="pair-employee-name">
-            {employeeName}
-          </Text>
-        </View>
-        <BigButton
-          label="Yes, this is me"
-          onPress={() =>
-            onIdentityConfirmed({
-              mode: 'pairing',
-              claimToken: claim.claimToken,
-              code,
-              consent: claim.consent,
-              shopName,
-              employeeName,
-            })
-          }
-        />
-        <BigButton
-          label="No, this isn't me"
-          variant="secondary"
+      <Screen
+        title={t('pairing.confirmTitle')}
+        scroll
+        onBack={onBack}
+        backTestID="pair-back"
+        footer={
+          <PrimaryButton
+            label={t('pairing.yesThisIsMe')}
+            disabled={declining}
+            onPress={() =>
+              onIdentityConfirmed({
+                mode: 'pairing',
+                claimToken: claim.claimToken,
+                code,
+                consent: claim.consent,
+                shopName,
+                employeeName,
+              })
+            }
+            testID="pair-yes"
+          />
+        }
+        testID="screen-pair-confirm"
+      >
+        <NamesCard shopName={shopName} employeeName={employeeName} testID="pair-names" />
+        <SecondaryButton
+          label={t('pairing.notMe')}
+          loading={declining}
           onPress={() => {
-            void declineIdentity(claim.claimToken);
+            void declineIdentity(phase);
           }}
+          style={{ marginTop: tokens.space.md }}
+          testID="pair-not-me"
         />
-      </ScreenFrame>
+      </Screen>
     );
   }
 
@@ -213,14 +221,31 @@ export function PairScreen({
   const canSubmit = !busy && !locked && normalisePairingCode(typed).length > 0;
 
   return (
-    <ScreenFrame title="Pair this phone" busy={busy}>
-      <Text style={styles.hint}>
-        Scan the QR code your manager shows you, or type the 8 characters under it.
-      </Text>
+    <Screen
+      title={t('pairing.title')}
+      scroll
+      onBack={onBack}
+      backTestID="pair-back"
+      footer={
+        <PrimaryButton
+          label={notice?.retry ? t('pairing.retry') : t('pairing.continue')}
+          disabled={!canSubmit}
+          loading={busy}
+          onPress={() => {
+            void submit(typed);
+          }}
+          testID="pair-continue"
+        />
+      }
+      testID="screen-pair"
+    >
+      <AppText color="textSecondary" style={{ marginBottom: tokens.space.md }} testID="pair-hint">
+        {t('pairing.hint')}
+      </AppText>
       {showScanner ? <QrScanner onScanned={onScanned} paused={busy || locked} /> : null}
-      <TextInput
-        accessibilityLabel="Pairing code"
-        placeholder="8 characters"
+      <FormField
+        label={t('pairing.codeLabel')}
+        placeholder={t('pairing.codePlaceholder')}
         value={typed}
         onChangeText={setTyped}
         autoCapitalize="characters"
@@ -234,35 +259,11 @@ export function PairScreen({
             void submit(typed);
           }
         }}
-        style={styles.input}
         testID="pairing-code"
       />
-      {noticeText ? <NoticeBox message={noticeText} tone={locked ? 'info' : 'error'} /> : null}
-      <BigButton
-        label={notice?.retry ? 'Retry' : 'Continue'}
-        disabled={!canSubmit}
-        onPress={() => {
-          void submit(typed);
-        }}
-      />
-    </ScreenFrame>
+      {noticeText ? (
+        <PairingNotice message={noticeText} tone={locked ? 'info' : 'error'} testID="pair-notice" />
+      ) : null}
+    </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  hint: { fontSize: 16, lineHeight: 22, color: '#374151' },
-  input: {
-    minHeight: 56,
-    borderWidth: 2,
-    borderColor: '#9ca3af',
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    fontSize: 24,
-    letterSpacing: 4,
-    textAlign: 'center',
-    color: '#111827',
-  },
-  names: { gap: 4 },
-  nameLabel: { fontSize: 13, color: '#6b7280', textTransform: 'uppercase' },
-  name: { fontSize: 20, fontWeight: '600', color: '#111827', marginBottom: 8 },
-});

@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { KEY_INVALIDATED, PHONE_REPLACED, SERVER_MESSAGES } from '@stockkart/attendance-protocol';
+import {
+  KEY_INVALIDATED,
+  PHONE_REPLACED,
+  PHONE_REPLACED_BY_ANOTHER,
+  SERVER_MESSAGES,
+} from '@stockkart/attendance-protocol';
 
 import { NoPairing, NotReachable, ServerRefusal } from '../api/appClient';
 import { BiometricSignerError } from '../signer/BiometricSigner';
@@ -19,6 +24,16 @@ describe('pairingEndedBy', () => {
       message: PHONE_REPLACED,
     });
     expect(pairingEndedBy(new NoPairing())).toEqual({ reason: 'NO_KEYS', message: PHONE_REPLACED });
+  });
+
+  it('a pairing replaced by another phone says so (team-app-fixes R7.3)', () => {
+    const replaced = new ServerRefusal(403, SERVER_MESSAGES.HR_APP_NOT_PAIRED, undefined, {
+      pairingStatus: 'REPLACED',
+    });
+    expect(pairingEndedBy(replaced)).toEqual({
+      reason: 'NOT_PAIRED',
+      message: PHONE_REPLACED_BY_ANOTHER,
+    });
   });
 
   it('leaves every other error to the caller', () => {

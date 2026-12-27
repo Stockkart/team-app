@@ -9,12 +9,14 @@ import { vi } from 'vitest';
 import type {
   JoinRequestSelfResponse,
   ShopLookupResponse,
+  WorkerNoticeResponse,
   WorkerNotificationsResponse,
 } from '@stockkart/attendance-protocol';
 
 import type { AppDeps } from '../src/app/deps';
 import type { ShellActions } from '../src/app/useAppState';
 import type { CachedNotification } from '../src/state/NotificationsCache';
+import { UnreadNotices } from '../src/state/UnreadNotices';
 
 export const SHOP = { shopId: 's1', shopName: 'Sri Ganesh Stores', ownerFirstName: 'Ramesh' };
 export const SHOP_2 = { shopId: 's2', shopName: 'Ganesh Traders', ownerFirstName: 'Ramesh' };
@@ -35,7 +37,7 @@ export const REQUEST: JoinRequestSelfResponse = {
 };
 
 export function harness(options: { unread?: CachedNotification[] } = {}) {
-  const unreadRows: CachedNotification[] = [...(options.unread ?? [])];
+  const rows: CachedNotification[] = [...(options.unread ?? [])];
   const account = {
     lookupShops: vi.fn<(email: string) => Promise<ShopLookupResponse>>(async () => ({
       shops: [SHOP],
@@ -49,10 +51,12 @@ export function harness(options: { unread?: CachedNotification[] } = {}) {
     })),
     logout: vi.fn(async () => ({ success: true })),
     notifications: vi.fn<() => Promise<WorkerNotificationsResponse>>(async () => ({
-      items: unreadRows.map((row) => ({ ...row, type: 'JOIN_REQUEST_APPROVED' as const })),
-      unread: unreadRows.length,
+      items: rows.map((row) => ({ ...row, type: 'JOIN_REQUEST_APPROVED' as const })),
+      unread: rows.filter((row) => !row.read).length,
     })),
     markRead: vi.fn(async () => ({ read: true })),
+    markAllRead: vi.fn(async () => ({ marked: rows.filter((row) => !row.read).length })),
+    notices: vi.fn<() => Promise<WorkerNoticeResponse[]>>(async () => []),
     imageSource: vi.fn(async (photoUrl: string) => ({
       uri: `https://api.test.invalid${photoUrl}`,
       headers: { Authorization: 'Bearer tok' },
@@ -63,16 +67,17 @@ export function harness(options: { unread?: CachedNotification[] } = {}) {
     setDismissedOutcomeId: vi.fn(async () => undefined),
     clearForLogout: vi.fn(async () => undefined),
   };
+  // The cache: every row, read or not (the `unread` option seeds it with unread rows).
   const notificationsCache = {
-    unread: vi.fn(async () => [...unreadRows]),
+    list: vi.fn(async () => [...rows]),
     replaceAll: vi.fn(async (items: readonly CachedNotification[]) => {
-      unreadRows.splice(0, unreadRows.length, ...items.filter((item) => !item.read));
+      rows.splice(0, rows.length, ...items);
       return [...items];
     }),
     markRead: vi.fn(async (id: string) => {
-      const at = unreadRows.findIndex((row) => row.id === id);
+      const at = rows.findIndex((row) => row.id === id);
       if (at >= 0) {
-        unreadRows.splice(at, 1);
+        rows[at] = { ...rows[at], read: true };
       }
       return at >= 0;
     }),
@@ -83,8 +88,9 @@ export function harness(options: { unread?: CachedNotification[] } = {}) {
     handleError: vi.fn(() => false),
     confirm: vi.fn(async () => true),
   };
-  const deps = { account, authStore, notificationsCache } as unknown as AppDeps;
-  return { deps, shell, account, authStore, notificationsCache };
+  const unreadNotices = new UnreadNotices();
+  const deps = { account, authStore, notificationsCache, unreadNotices } as unknown as AppDeps;
+  return { deps, shell, account, authStore, notificationsCache, unreadNotices };
 }
 
 export type Harness = ReturnType<typeof harness>;

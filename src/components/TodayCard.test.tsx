@@ -5,21 +5,17 @@ import { styleOf } from '../../test-support/react-native-dom';
 import { SCHEMES, renderThemed } from '../../test-support/render';
 import { radiusNameOf, tokenNameOf } from '../../test-support/tokens';
 import { STRINGS_EN } from '../i18n';
-import type { TodayPunch } from '../punch/punchScreen';
 import { TOKENS, typeScale } from '../theme';
 import { TodayCard } from './TodayCard';
 
 afterEach(cleanup);
-
-const IN = (time: string): TodayPunch => ({ direction: 'IN', time });
-const OUT = (time: string): TodayPunch => ({ direction: 'OUT', time });
 
 describe('TodayCard (R7.12, R12.15)', () => {
   it.each(SCHEMES)(
     'in %s: an elevated 20 dp card headed "Today"; empty, the one sentence and no footer',
     (scheme) => {
       const tokens = TOKENS[scheme];
-      renderThemed(<TodayCard punches={[]} testID="today" />, scheme);
+      renderThemed(<TodayCard sessions={[]} workedMinutes={null} testID="today" />, scheme);
       const card = styleOf(screen.getByTestId('today'));
       expect(tokenNameOf(tokens, card.backgroundColor)).toContain('bgElevated');
       expect(radiusNameOf(tokens, card.borderRadius)).toContain('card');
@@ -45,7 +41,10 @@ describe('TodayCard (R7.12, R12.15)', () => {
     'in %s: a row reads "IN 09:12 → OUT 18:05" with IN in success, OUT in danger, times in textPrimary; footer "Worked 8 h 53 m"',
     (scheme) => {
       const tokens = TOKENS[scheme];
-      renderThemed(<TodayCard punches={[IN('09:12'), OUT('18:05')]} testID="today" />, scheme);
+      renderThemed(
+        <TodayCard sessions={[{ in: '09:12', out: '18:05' }]} workedMinutes={533} testID="today" />,
+        scheme,
+      );
       const row = screen.getByTestId('today-row-0');
       expect(row.getAttribute('aria-label')).toBe('IN 09:12 → OUT 18:05');
       expect(row.getAttribute('role')).toBe('text');
@@ -67,28 +66,38 @@ describe('TodayCard (R7.12, R12.15)', () => {
     },
   );
 
-  it('a missing OUT is "—" in textSecondary and the footer is absent without a pair', () => {
-    renderThemed(<TodayCard punches={[IN('09:12')]} testID="today" />);
+  it('an open session (checked in now) reads "still in" in textSecondary; no footer without a complete session', () => {
+    renderThemed(
+      <TodayCard sessions={[{ in: '09:12', out: null }]} workedMinutes={null} testID="today" />,
+    );
     const row = screen.getByTestId('today-row-0');
-    expect(row.getAttribute('aria-label')).toBe('IN 09:12 → OUT —');
+    expect(row.getAttribute('aria-label')).toBe('IN 09:12 → OUT still in');
     const out = screen.getByTestId('today-row-0-out');
-    expect(out.textContent).toBe('—');
+    expect(out.textContent).toBe('still in');
     expect(tokenNameOf(TOKENS.light, styleOf(out).color)).toContain('textSecondary');
     expect(screen.queryByTestId('today-worked')).toBeNull();
+    expect(screen.queryByTestId('today-missing-out')).toBeNull();
   });
 
-  it('one row per IN; the footer is last OUT − first IN', () => {
+  it('every session of the day, oldest first, and the server\u2019s worked total (team-app-fixes R13.7)', () => {
     renderThemed(
-      <TodayCard punches={[IN('09:12'), OUT('13:00'), IN('14:00'), OUT('18:05')]} testID="today" />,
+      <TodayCard
+        sessions={[
+          { in: '09:02', out: '13:01' },
+          { in: '13:48', out: null },
+        ]}
+        workedMinutes={239}
+        testID="today"
+      />,
     );
     expect(screen.getByTestId('today-row-0').getAttribute('aria-label')).toBe(
-      'IN 09:12 → OUT 13:00',
+      'IN 09:02 → OUT 13:01',
     );
     expect(screen.getByTestId('today-row-1').getAttribute('aria-label')).toBe(
-      'IN 14:00 → OUT 18:05',
+      'IN 13:48 → OUT still in',
     );
     expect(screen.queryByTestId('today-row-2')).toBeNull();
-    expect(screen.getByTestId('today-worked').textContent).toBe('Worked 8 h 53 m');
+    expect(screen.getByTestId('today-worked').textContent).toBe('Worked 3 h 59 m');
     // No text truncates (R12.11).
     expect(document.querySelectorAll('[data-number-of-lines]')).toHaveLength(0);
   });

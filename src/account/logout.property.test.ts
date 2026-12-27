@@ -299,7 +299,6 @@ async function phone(contents: PhoneContents) {
         localTime: `${String(13 - i).padStart(2, '0')}:30`,
         direction: i % 2 === 0 ? 'IN' : 'OUT',
         flags: i === 0 ? ['RECORDED_OFFLINE'] : [],
-        counted: true,
       })),
       '2025-04-12',
     );

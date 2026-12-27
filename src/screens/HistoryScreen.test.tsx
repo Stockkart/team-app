@@ -15,7 +15,7 @@ import { STRINGS_EN } from '../i18n';
 import { MemoryDatabase } from '../queue/memoryDb';
 import { BiometricSignerError } from '../signer/BiometricSigner';
 import { TOKENS } from '../theme';
-import { DUPLICATE_PUNCH, groupByDay, HISTORY_FROM_CACHE, HistoryScreen } from './HistoryScreen';
+import { daySummary, groupByDay, HISTORY_FROM_CACHE, HistoryScreen } from './HistoryScreen';
 
 // jsdom with `react-native` aliased to DOM elements (vite.config.mts). The focus hook is an effect
 // that runs once on mount, which is what a focused screen does.
@@ -82,7 +82,7 @@ describe('HistoryScreen', () => {
           direction: 'OUT',
           flags: ['OUTSIDE_SHOP', 'RECORDED_OFFLINE'],
         }),
-        punch('c', '2025-04-03T03:38:00Z', { counted: false }),
+        punch('z', '2025-04-03T03:30:00Z'),
       ],
     ]);
     renderThemed(<HistoryScreen deps={h.deps} onUnpaired={h.onUnpaired} />);
@@ -90,13 +90,13 @@ describe('HistoryScreen', () => {
     const list = await screen.findByTestId('history-list');
     expect(h.getPunches).toHaveBeenCalledWith('2025-03-04', '2025-04-03');
 
-    expect(rowIds(list)).toEqual(['history-row-b', 'history-row-c', 'history-row-a']);
-    // Grouped by day, newest day first: the 3 April card holds b and c, the 1 April card holds a.
+    expect(rowIds(list)).toEqual(['history-row-b', 'history-row-z', 'history-row-a']);
+    // Grouped by day, newest day first: the 3 April card holds b and z, the 1 April card holds a.
     const today = screen.getByTestId('history-day-2025-04-03');
     const earlier = screen.getByTestId('history-day-2025-04-01');
     expect(today.textContent).toContain('Thu, 3 Apr 2025');
     expect(today.contains(screen.getByTestId('history-row-b'))).toBe(true);
-    expect(today.contains(screen.getByTestId('history-row-c'))).toBe(true);
+    expect(today.contains(screen.getByTestId('history-row-z'))).toBe(true);
     expect(earlier.textContent).toContain('Tue, 1 Apr 2025');
     expect(earlier.contains(screen.getByTestId('history-row-a'))).toBe(true);
 
@@ -105,23 +105,63 @@ describe('HistoryScreen', () => {
     expect(rowB.textContent).toContain('Check out');
     expect(rowB.textContent).toContain(flagSentence('OUTSIDE_SHOP'));
     expect(rowB.textContent).toContain('Recorded offline — your manager will see this');
-    expect(screen.getByTestId('history-row-c').textContent).toContain(DUPLICATE_PUNCH);
     const rowA = screen.getByTestId('history-row-a');
     expect(rowA.textContent).toContain('09:35');
     expect(rowA.textContent).toContain('Check in');
     expect(screen.queryByTestId('history-notice')).toBeNull();
     expect(screen.queryByTestId('history-empty')).toBeNull();
+
+    // Each day's sessions and total (team-app-fixes R13.7): the punches paired in order.
+    expect(
+      screen.getByTestId('history-day-2025-04-03-session-row-0').getAttribute('aria-label'),
+    ).toBe('IN 09:00 → OUT 09:10');
+    expect(screen.queryByTestId('history-day-2025-04-03-session-row-1')).toBeNull();
+    expect(screen.getByTestId('history-day-2025-04-03-session-worked').textContent).toBe(
+      'Worked 0 h 10 m',
+    );
+    expect(screen.queryByTestId('history-day-2025-04-03-session-missing-out')).toBeNull();
+    // An earlier day left checked in: "—" and "Check-out missing", no total.
+    expect(
+      screen.getByTestId('history-day-2025-04-01-session-row-0').getAttribute('aria-label'),
+    ).toBe('IN 09:35 → OUT —');
+    expect(screen.queryByTestId('history-day-2025-04-01-session-worked')).toBeNull();
+    const missing = screen.getByTestId('history-day-2025-04-01-session-missing-out');
+    expect(missing.textContent).toBe('Check-out missing');
+    expect(tokenNameOf(TOKENS.light, styleOf(missing).color)).toContain('warning');
+  });
+
+  it('a day with several sessions lists each one and their total; today\u2019s open one is "still in"', async () => {
+    const h = harness([
+      [
+        punch('p4', '2025-04-03T03:40:00Z'),
+        punch('p3', '2025-04-02T12:40:00Z', { direction: 'OUT' }),
+        punch('p2', '2025-04-02T08:18:00Z'),
+        punch('p1', '2025-04-02T07:31:00Z', { direction: 'OUT' }),
+        punch('p0', '2025-04-02T03:32:00Z'),
+      ],
+    ]);
+    renderThemed(<HistoryScreen deps={h.deps} onUnpaired={h.onUnpaired} />);
+    await screen.findByTestId('history-list');
+    const label = (id: string) => screen.getByTestId(id).getAttribute('aria-label');
+    expect(label('history-day-2025-04-02-session-row-0')).toBe('IN 09:02 → OUT 13:01');
+    expect(label('history-day-2025-04-02-session-row-1')).toBe('IN 13:48 → OUT 18:10');
+    expect(screen.getByTestId('history-day-2025-04-02-session-worked').textContent).toBe(
+      'Worked 8 h 21 m',
+    );
+    expect(screen.queryByTestId('history-day-2025-04-02-session-missing-out')).toBeNull();
+    expect(label('history-day-2025-04-03-session-row-0')).toBe('IN 09:10 → OUT still in');
+    expect(screen.queryByTestId('history-day-2025-04-03-session-missing-out')).toBeNull();
   });
 
   it.each(SCHEMES)(
-    'in %s: day cards are 20 dp bgElevated cards; IN is a success arrow on successSoft, OUT a danger arrow on dangerSoft, times textPrimary, a duplicate dimmed (R12.15)',
+    'in %s: day cards are 20 dp bgElevated cards; IN is a success arrow on successSoft, OUT a danger arrow on dangerSoft, times textPrimary, no row dimmed (R12.15)',
     async (scheme) => {
       const tokens = TOKENS[scheme];
       const h = harness([
         [
           punch('in', '2025-04-03T03:38:00Z'),
           punch('out', '2025-04-03T03:40:00Z', { direction: 'OUT' }),
-          punch('dup', '2025-04-03T03:41:00Z', { counted: false }),
+          punch('soon', '2025-04-03T03:41:00Z'),
         ],
       ]);
       renderThemed(<HistoryScreen deps={h.deps} onUnpaired={h.onUnpaired} />, scheme);
@@ -156,8 +196,10 @@ describe('HistoryScreen', () => {
       for (const id of ['history-row-in-time', 'history-row-out-time']) {
         expect(tokenNameOf(tokens, styleOf(screen.getByTestId(id)).color)).toContain('textPrimary');
       }
-      expect(styleOf(screen.getByTestId('history-row-in')).opacity).toBe(1);
-      expect(styleOf(screen.getByTestId('history-row-dup')).opacity).toBe(0.5);
+      // Every punch counts (team-app-fixes R13.1): one a minute after the last is not dimmed.
+      for (const id of ['history-row-in', 'history-row-out', 'history-row-soon']) {
+        expect(styleOf(screen.getByTestId(id)).opacity).toBeUndefined();
+      }
     },
   );
 
@@ -181,7 +223,6 @@ describe('HistoryScreen', () => {
           localTime: '09:30',
           direction: 'IN',
           flags: [],
-          counted: true,
         },
       ],
       '2025-03-04',
@@ -241,7 +282,6 @@ describe('groupByDay', () => {
     localTime: '09:00',
     direction: 'IN',
     flags: [],
-    counted: true,
   });
 
   it('groups consecutive entries of one day, keeps the day order and the entry order', () => {
@@ -255,5 +295,57 @@ describe('groupByDay', () => {
 
   it('gives no day for no entries', () => {
     expect(groupByDay([])).toEqual([]);
+  });
+});
+
+describe('daySummary (team-app-fixes R13.7, wave-3 contract 2.4)', () => {
+  const entry = (punchId: string, atMs: number, localTime: string): HistoryEntry => ({
+    punchId,
+    atMs,
+    localDate: '2025-04-02',
+    localTime,
+    direction: 'IN',
+    flags: [],
+  });
+
+  it('pairs the punches oldest first, whatever order the day holds them in', () => {
+    const day = {
+      date: '2025-04-02',
+      entries: [entry('d', 4, '13:48'), entry('c', 2, '13:01'), entry('a', 1, '09:02')],
+    };
+    expect(daySummary(day, '2025-04-03')).toEqual({
+      sessions: [
+        { in: '09:02', out: '13:01' },
+        { in: '13:48', out: null },
+      ],
+      workedMinutes: 239,
+      missingCheckOut: true,
+    });
+    // The same day seen as today is still open, not missing.
+    expect(daySummary(day, '2025-04-02').missingCheckOut).toBe(false);
+  });
+
+  it('a punch two minutes after another is its check-out (team-app-fixes R13.1)', () => {
+    const day = {
+      date: '2025-04-02',
+      entries: [entry('c', 3, '13:48'), entry('b', 2, '09:04'), entry('a', 1, '09:02')],
+    };
+    expect(daySummary(day, '2025-04-03')).toEqual({
+      sessions: [
+        { in: '09:02', out: '09:04' },
+        { in: '13:48', out: null },
+      ],
+      workedMinutes: 2,
+      missingCheckOut: true,
+    });
+  });
+
+  it('no punch: no session, no total, nothing missing', () => {
+    const day = { date: '2025-04-02', entries: [] };
+    expect(daySummary(day, '2025-04-03')).toEqual({
+      sessions: [],
+      workedMinutes: null,
+      missingCheckOut: false,
+    });
   });
 });

@@ -70,14 +70,14 @@ function request(n: number, minute: number): AppPunchRequest {
   };
 }
 
-function okResponse(outcome: 'STORED' | 'DUPLICATE' | 'REPLAYED'): AppPunchResponse {
+function okResponse(outcome: 'STORED' | 'REPLAYED'): AppPunchResponse {
   return {
     outcome,
     direction: 'IN',
     at: '2025-04-03T03:42:00Z',
     atLocal: '09:12',
     flags: ['RECORDED_OFFLINE'],
-    duplicate: outcome === 'DUPLICATE',
+    duplicate: false,
     todayIn: '09:12',
     todayOut: null,
     nextDirection: 'OUT',
@@ -89,7 +89,6 @@ type NotReachableReason = 'TIMEOUT' | 'CONNECTION' | 'SERVER_ERROR';
 /** What the server may say to one request. */
 type Answer =
   | { kind: 'stored' }
-  | { kind: 'duplicate' }
   | { kind: 'replayed' }
   | { kind: 'refusal'; status: number; message: string }
   | { kind: 'no_answer'; reason: NotReachableReason }
@@ -170,8 +169,6 @@ async function settleWith(answer: Answer): Promise<AppPunchResponse> {
   switch (answer.kind) {
     case 'stored':
       return okResponse('STORED');
-    case 'duplicate':
-      return okResponse('DUPLICATE');
     case 'replayed':
       return okResponse('REPLAYED');
     case 'refusal':
@@ -268,7 +265,6 @@ class QueueModel {
     }
     switch (answer.kind) {
       case 'stored':
-      case 'duplicate':
       case 'replayed':
         this.rows.delete(punchId);
         return;
@@ -434,7 +430,6 @@ const noAnswer: fc.Arbitrary<Answer> = fc
 
 const okAnswer: fc.Arbitrary<Answer> = fc.constantFrom<Answer>(
   { kind: 'stored' },
-  { kind: 'duplicate' },
   { kind: 'replayed' },
 );
 

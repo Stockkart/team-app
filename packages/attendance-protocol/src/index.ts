@@ -10,6 +10,7 @@ export type {
   AppPunchRequest,
   AppPunchResponse,
   AppStatusResponse,
+  AttendanceSession,
   AttendanceSource,
   ClaimPairingRequest,
   ClaimPairingResponse,
@@ -65,7 +66,6 @@ export {
 export {
   ASK_MANAGER_TO_MARK,
   BIOMETRIC_REQUIRED,
-  DUPLICATE_SENTENCE,
   FLAG_SENTENCES,
   KEY_INVALIDATED,
   NO_PUNCHES_IN_HISTORY,
@@ -74,6 +74,7 @@ export {
   NO_STRONG_BIOMETRIC_HARDWARE,
   PAIRING_NO_NETWORK,
   PHONE_REPLACED,
+  PHONE_REPLACED_BY_ANOTHER,
   REFUSALS_ENDING_WITH_ASK_MANAGER,
   SAVED_OFFLINE,
   SERVER_MESSAGES,
@@ -87,7 +88,7 @@ export {
   waitingToSendLine,
   withAskManagerToMark,
 } from './messages.js';
-export type { AppErrorCode } from './messages.js';
+export type { AppErrorCode, NotPairedDetails } from './messages.js';
 
 // ── Stockkart Team (worker-app) ─────────────────────────────────────────────
 
@@ -100,6 +101,7 @@ export type {
   BulkJoinSkipped,
   BulkSkipReason,
   CreateJoinRequestRequest,
+  DecideProfileChangeRequest,
   EmployeeStatus,
   HrNotificationResponse,
   HrNotificationType,
@@ -110,9 +112,13 @@ export type {
   JoinRequestRow,
   JoinRequestSelfResponse,
   JoinRequestsPageResponse,
+  MarkAllNotificationsReadResponse,
   MarkNotificationReadResponse,
   ModuleKey,
   PossibleMatch,
+  ProfileChangeRequestResponse,
+  ProfileChangeStatus,
+  ProfileChangeValues,
   RejectJoinRequestRequest,
   ShopLookupResponse,
   ShopLookupRow,
@@ -133,6 +139,7 @@ export type {
 export { MODULE_KEYS, WORKER_NOTIFICATION_TYPES, isModuleKey } from './worker.types.js';
 
 export type {
+  CancelLeaveRequest,
   LeaveBalance,
   LeaveBalanceRow,
   LeaveOrigin,
@@ -142,7 +149,13 @@ export type {
   MyLeaveResponse,
   RequestLeaveRequest,
 } from './leave.types.js';
-export { MAX_LEAVE_DAYS, MAX_LEAVE_TEXT_LENGTH, isCancellable } from './leave.types.js';
+export {
+  MAX_LEAVE_DAYS,
+  MAX_LEAVE_TEXT_LENGTH,
+  cancelNeedsApproval,
+  isCancelWithdrawable,
+  isCancellable,
+} from './leave.types.js';
 
 export type {
   AttendanceRequestReason,
@@ -172,6 +185,9 @@ export { NOTICE_MAX_BODY, NOTICE_MAX_TITLE } from './notice.types.js';
 export {
   OAUTH_ACCOUNT_NOT_FOUND,
   OAUTH_ACCOUNT_NOT_FOUND_CODE,
+  SIGNED_IN_ELSEWHERE,
+  SIGNED_IN_ELSEWHERE_CODE,
+  SIGNED_IN_ELSEWHERE_CODE_NUMBER,
   TOO_MANY_ATTEMPTS_WORKER,
   WORKER_ERROR_CODE_NUMBERS,
   WORKER_SERVER_MESSAGES,
@@ -181,12 +197,17 @@ export {
 } from './worker-messages.js';
 export type { WorkerErrorCode } from './worker-messages.js';
 
+export { sessionsFromPunches, sessionsWorkedMinutes } from './sessions.js';
+export type { SessionPunch } from './sessions.js';
+
 export { PHONE_COUNTRY_CODE, PHONE_LOCAL_DIGITS, isValidPhone, normalisePhone } from './phone.js';
 
 export type {
   PayQueryRequest,
   WorkerAdvanceRow,
   WorkerDayCounts,
+  WorkerLeaveDate,
+  WorkerMonthDates,
   WorkerPayItem,
   WorkerPayResponse,
   WorkerPaymentMethod,

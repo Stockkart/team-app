@@ -69,7 +69,7 @@ export type PairingState = 'NOT_PAIRED' | 'PAIRED';
 export type ConsentKind = 'RECONSENT_REQUIRED' | 'WORDING_ONLY';
 
 /** Backend `AppPunchResponse.outcome`. */
-export type AppPunchOutcome = 'STORED' | 'DUPLICATE' | 'REPLAYED';
+export type AppPunchOutcome = 'STORED' | 'REPLAYED';
 
 // ── Pairing handshake: claim → complete | abandon (design DD7) ───────────────
 
@@ -167,6 +167,17 @@ export interface PairingBootstrap {
 
 // ── Signed app calls: status, punch, history, consent, unpair ────────────────
 
+/**
+ * One check-in → check-out stretch of a day (team-app-fixes R13.2). Lists of sessions are oldest
+ * first; nothing overlaps and there are no overnight sessions.
+ */
+export interface AttendanceSession {
+  /** HH:mm, Asia/Kolkata. */
+  in: string;
+  /** HH:mm; null = still checked in / no check-out. An open session adds 0 worked minutes. */
+  out?: string | null;
+}
+
 /** Consent state in `AppStatusResponse` (R9.13). */
 export interface AppConsentState {
   latestVersion: number;
@@ -187,12 +198,19 @@ export interface AppStatusResponse {
   canPunch: boolean;
   /** Why not, in plain words; null when `canPunch`. */
   reason?: string | null;
-  /** IN when nobody has a counted punch today yet, else OUT (My HR rule, R4.1a). */
+  /**
+   * IN when today has an even number of punches (none included), OUT when odd: punches alternate
+   * IN, OUT, IN, OUT, and every punch counts (team-app-fixes R13.1).
+   */
   nextDirection: PunchDirection;
-  /** HH:mm of the first counted punch today; null = none. */
+  /** HH:mm of the first punch today; null = none. */
   todayIn?: string | null;
-  /** HH:mm of the last counted punch today when there are two or more; null = none. */
+  /** HH:mm of the last check-out today (the last even-numbered punch); null = none. */
   todayOut?: string | null;
+  /** Today's sessions, oldest first; `[]` when no punch today (R13.7). */
+  todaySessions?: AttendanceSession[] | null;
+  /** Σ (out − in) over today's complete sessions after the break rule; null = none complete. */
+  todayWorkedMinutes?: number | null;
   location: AppLocationSettings;
   consent: AppConsentState;
 }
@@ -232,18 +250,25 @@ export interface AppPunchRequest extends AppPunchFields {
 /** `AppPunchResponse`: what the confirmation screen shows after a stored punch (R4.7–R4.8). */
 export interface AppPunchResponse {
   outcome: AppPunchOutcome;
-  /** Decided by the server from today's stored punches; any phone-sent direction is ignored. */
+  /**
+   * Decided by the server: the punch's place among the day's punches (1st, 3rd, … IN; 2nd, 4th, …
+   * OUT). Any phone-sent direction is ignored.
+   */
   direction: PunchDirection;
   /** ISO instant: server time for an online punch, the phone's time for an offline one (R4.4, R6.9). */
   at: string;
   /** HH:mm of `at`, Asia/Kolkata. */
   atLocal: string;
   flags: PunchFlag[];
-  /** true = within 5 minutes of a counted punch; today's times did not change (R4.8). */
+  /** Always false: every punch counts (team-app-fixes R13.1); sent for older app versions. */
   duplicate: boolean;
   todayIn?: string | null;
   todayOut?: string | null;
   nextDirection: PunchDirection;
+  /** Same meaning as `AppStatusResponse.todaySessions`, after this punch. */
+  todaySessions?: AttendanceSession[] | null;
+  /** Same meaning as `AppStatusResponse.todayWorkedMinutes`, after this punch. */
+  todayWorkedMinutes?: number | null;
 }
 
 /**
@@ -260,12 +285,13 @@ export interface PunchResponse {
   /** yyyy-MM-dd. */
   localDate?: string | null;
   source: PunchSource;
+  /** The punch's place among its day's punches (1st, 3rd, … IN), not the stored value. */
   direction: PunchDirection;
   /** Whole metres from the shop; null when the location check was off or no location given. */
   distanceMetres?: number | null;
   accuracyMetres?: number | null;
   flags?: PunchFlag[] | null;
-  /** false = within 5 minutes of the previous counted punch, so it does not count. */
+  /** Always true: every punch counts (team-app-fixes R13.1); sent for older clients. */
   counted?: boolean | null;
   /** Attendance app punches only: the phone model recorded at pairing (R8.6); null for My HR. */
   deviceModel?: string | null;

@@ -21,7 +21,7 @@
  *
  * | Server's answer                                   | Row                                                    | Then        |
  * | ------------------------------------------------- | ------------------------------------------------------ | ----------- |
- * | stored / duplicate / replayed (200)               | deleted (`markAnswered`), recorded in the history cache | next row    |
+ * | stored / replayed (200)                           | deleted (`markAnswered`), recorded in the history cache | next row    |
  * | refusal with a reason (4xx)                       | `REFUSED` with the message, never sent again           | next row    |
  * | `HR_APP_NOT_PAIRED`                               | left as is; `pairingStore.wipe()` deletes everything   | worker stops |
  * | no answer (10 s timeout, connection error, 5xx)   | `attempts + 1`, retry after `min(15 min, 1 min × 2^(attempts − 1))` | attempt ends |
@@ -145,7 +145,7 @@ export interface SyncWorkerDeps {
   timers?: SyncTimers;
   /** OS triggers; none means only {@link start}, {@link queueChanged} and the retry timer. */
   triggers?: Triggers;
-  /** When given, every stored, duplicate or replayed punch is written here as it leaves the queue. */
+  /** When given, every stored or replayed punch is written here as it leaves the queue. */
   history?: HistoryRecorder;
   /** Called with the new state whenever the queue changes (same as {@link subscribe}). */
   onChange?: (state: QueueState) => void;
@@ -450,7 +450,7 @@ export class SyncWorker {
 
   /**
    * The history-cache entry for an answered queued punch (R4.10): the server's instant and local
-   * time, its direction and flags, `counted` = not a duplicate. Runs inside the queue's delete
+   * time, its direction and flags. Runs inside the queue's delete
    * transaction (R9.5); a cache failure is swallowed so the display cache never keeps a punch
    * queued that the server has stored.
    */
@@ -509,7 +509,6 @@ export function historyEntryFor(row: QueuedPunch, response: AppPunchResponse): H
     localTime: typeof response.atLocal === 'string' ? response.atLocal : kolkataTime(atMs),
     direction: response.direction === 'OUT' ? 'OUT' : 'IN',
     flags: Array.isArray(response.flags) ? response.flags.filter(isText) : [],
-    counted: response.duplicate !== true,
   };
 }
 

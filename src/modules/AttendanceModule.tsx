@@ -112,7 +112,7 @@ export function AttendanceModule({
   // The sync worker found, while sending a queued punch, that the pairing is over (R3.3).
   useEffect(() => deps.onPairingEnded((event) => ended(event.message)), [deps, ended]);
 
-  const onUnpaired = useCallback(() => ended(null), [ended]);
+  const onUnpaired = useCallback((message?: string) => ended(message ?? null), [ended]);
 
   const onSignerError = useCallback(
     (code: BiometricSignerErrorCode, message: string) => {

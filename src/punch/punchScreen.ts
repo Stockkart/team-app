@@ -4,21 +4,19 @@
  * `QueueState`, the stored location settings, the signer's capability) and the phone clock. Every
  * text comes from the strings file; nothing here draws or fetches.
  *
- * - `statusLineFor(status, queue, now)` — one of the four R7.11 lines; the waiting count wins.
- * - `workedDuration(punches)` — last OUT − first counted IN, floored to the minute, `undefined`
- *   without a pair, never negative.
- * - `todayRows(punches)` — one row per IN with the OUT that follows it, or none ("—").
+ * - `statusLineFor(status, queue, now)` — one R7.11 line, by the server's `nextDirection`; the
+ *   waiting count wins.
+ * - `todaySessionsOf(status)` / `todayWorkedOf(status)` — today's check-in sessions and worked
+ *   minutes from the server's answer (team-app-fixes R13.7).
  * - `clockText(nowMs, reduceMotion)` — `HH:mm:ss`, or `HH:mm` under reduce motion, Asia/Kolkata.
  * - `punchTone(direction, enabled)` — the punch button's fill: `success`, `danger` or `muted`.
  * - `locationChipFor(settings, lastCheck)` and `biometricChipFor(availability)` — the two
  *   read-only chips (R7.12): text, tone and icon.
- *
- * `todayPunchesOf(status)` turns the `/me` answer (first IN, last punch) into the punch list the
- * card and the duration work from, so the screen needs no new server call.
  */
-import { waitingToSendLine } from '@stockkart/attendance-protocol';
+import { sessionsWorkedMinutes, waitingToSendLine } from '@stockkart/attendance-protocol';
 import type {
   AppLocationSettings,
+  AttendanceSession,
   AppStatusResponse,
   PunchDirection,
 } from '@stockkart/attendance-protocol';
@@ -31,23 +29,10 @@ import type { QueueState } from '../queue/SyncWorker';
 import type { SignerCapability } from '../signer/BiometricSigner';
 import type { PunchResult } from './PunchFlow';
 
-/** One counted punch of the day, as the server reports it: a direction and its `HH:mm` (IST). */
-export interface TodayPunch {
-  direction: PunchDirection;
-  /** `HH:mm`; `HH:mm:ss` is accepted and floored to the minute. */
-  time: string;
-}
-
-/** One row of the Today card: the IN and the OUT that followed it, or `null` for "—". */
-export interface TodayRow {
-  in: string;
-  out: string | null;
-}
-
 /** The slice of the `/me` answer the status line and the Today card read. */
 export type TodayStatus = Pick<
   AppStatusResponse,
-  'today' | 'todayIn' | 'todayOut' | 'nextDirection'
+  'today' | 'todayIn' | 'todayOut' | 'nextDirection' | 'todaySessions' | 'todayWorkedMinutes'
 >;
 
 /** What `punchTone` answers; the button maps it to `success` / `danger` / `bgMuted`. */
@@ -97,20 +82,6 @@ export interface SignerAvailability {
   capability: SignerCapability | null;
 }
 
-/** `HH:mm` or `HH:mm:ss` → whole minutes since midnight, or `null` when it is not a clock time. */
-export function minutesOf(time: string): number | null {
-  const match = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(time.trim());
-  if (!match) {
-    return null;
-  }
-  const hours = Number(match[1]);
-  const minutes = Number(match[2]);
-  if (hours > 23 || minutes > 59) {
-    return null;
-  }
-  return hours * 60 + minutes;
-}
-
 /** `8 h 05 m` for a count of whole minutes (negative counts read as 0). */
 export function formatDuration(totalMinutes: number): string {
   const whole = Math.max(0, Math.floor(totalMinutes));
@@ -120,71 +91,43 @@ export function formatDuration(totalMinutes: number): string {
 }
 
 /**
- * The punches of the day as the `/me` answer describes them: `todayIn` is the first counted punch
- * (always an IN); `todayOut`, when present, is the last counted punch, whose direction is the
- * opposite of `nextDirection` (an OUT when the next tap is IN, else an IN). Nothing in between is
- * known, so the list has at most two entries.
+ * Today's sessions as the `/me` answer (or a punch answer) gives them (team-app-fixes R13.7):
+ * `todaySessions` when the server sends it. Punches alternate IN, OUT, IN, OUT, so a day may have
+ * several sessions and the last one may be open (still checked in). An older server without
+ * `todaySessions` is read as one session `[todayIn, todayOut]`.
  */
-export function todayPunchesOf(status: TodayStatus | null | undefined): TodayPunch[] {
-  const first = status?.todayIn ?? null;
-  if (!status || first == null || first.length === 0) {
+export function todaySessionsOf(status: TodayStatus | null | undefined): AttendanceSession[] {
+  if (!status) {
     return [];
   }
-  const punches: TodayPunch[] = [{ direction: 'IN', time: first }];
-  const last = status.todayOut ?? null;
-  if (last != null && last.length > 0) {
-    punches.push({ direction: status.nextDirection === 'IN' ? 'OUT' : 'IN', time: last });
+  if (status.todaySessions != null) {
+    return status.todaySessions.filter((s) => s.in.length > 0);
   }
-  return punches;
+  const first = status.todayIn ?? null;
+  if (first == null || first.length === 0) {
+    return [];
+  }
+  const last = status.todayOut ?? null;
+  return [{ in: first, out: last != null && last.length > 0 ? last : null }];
 }
 
 /**
- * Worked time (R7.11): the last OUT that follows the first IN, minus that IN, floored to the
- * minute; `undefined` when there is no such pair; never negative (a clock that went backwards
- * reads as 0).
+ * Today's worked minutes (R13.3): the server's `todayWorkedMinutes` (complete sessions, break rule
+ * applied); without it, Σ (out − in) over the complete sessions. `null` = no complete session.
  */
-export function workedDuration(punches: readonly TodayPunch[]): number | undefined {
-  const firstIn = punches.findIndex((p) => p.direction === 'IN');
-  if (firstIn < 0) {
-    return undefined;
+export function todayWorkedOf(status: TodayStatus | null | undefined): number | null {
+  if (status?.todayWorkedMinutes != null) {
+    return Math.max(0, status.todayWorkedMinutes);
   }
-  let lastOut = -1;
-  for (let i = punches.length - 1; i > firstIn; i -= 1) {
-    if (punches[i].direction === 'OUT') {
-      lastOut = i;
-      break;
-    }
-  }
-  if (lastOut < 0) {
-    return undefined;
-  }
-  const start = minutesOf(punches[firstIn].time);
-  const end = minutesOf(punches[lastOut].time);
-  if (start === null || end === null) {
-    return undefined;
-  }
-  return Math.max(0, end - start);
-}
-
-/** The Today card's rows (R7.12): one per IN, with the OUT that follows it or `null` ("—"). */
-export function todayRows(punches: readonly TodayPunch[]): TodayRow[] {
-  const rows: TodayRow[] = [];
-  for (const punch of punches) {
-    if (punch.direction === 'IN') {
-      rows.push({ in: punch.time, out: null });
-    } else if (rows.length > 0 && rows[rows.length - 1].out === null) {
-      rows[rows.length - 1].out = punch.time;
-    }
-    // An OUT with no open IN before it (the day started with an OUT) has no row of its own.
-  }
-  return rows;
+  return sessionsWorkedMinutes(todaySessionsOf(status));
 }
 
 /**
  * The status line (R7.11), exactly one of: "N punches waiting to be sent" while punches wait
- * (HR-module R6.16 text); "Not checked in yet" without a first punch today (or with a `/me` answer
- * for another day, R6.7); "Done for today · 8 h 05 m" when an OUT closed the day (the next
- * direction is IN again); "In since 09:12" otherwise.
+ * (HR-module R6.16 text); "Not checked in yet" without a session today (or with a `/me` answer for
+ * another day, R6.7); then by the server's `nextDirection`: OUT (checked in) → "In since 13:48",
+ * the newest session's check-in; IN after a check-out → "Out since 13:01 · worked 3 h 59 m", the
+ * last check-out and the day's worked time so far (R13.1: the next punch is a check-in again).
  */
 export function statusLineFor(
   status: TodayStatus | null | undefined,
@@ -198,15 +141,32 @@ export function statusLineFor(
   if (!status || status.today !== kolkataDate(nowMs)) {
     return t('punch.notCheckedInYet');
   }
-  const punches = todayPunchesOf(status);
-  if (punches.length === 0) {
+  const sessions = todaySessionsOf(status);
+  const newest = sessions[sessions.length - 1];
+  if (!newest) {
     return t('punch.notCheckedInYet');
   }
-  const worked = workedDuration(punches);
-  if (worked !== undefined && status.nextDirection === 'IN') {
-    return t('punch.doneForToday', { duration: formatDuration(worked) });
+  if (status.nextDirection === 'OUT') {
+    return t('punch.inSince', { time: newest.in });
   }
-  return t('punch.inSince', { time: punches[0].time });
+  const lastOut = status.todayOut || lastCheckOut(sessions);
+  if (!lastOut) {
+    return t('punch.notCheckedInYet');
+  }
+  const worked = todayWorkedOf(status);
+  return worked === null
+    ? t('punch.outSince', { time: lastOut })
+    : t('punch.outSinceWorked', { time: lastOut, duration: formatDuration(worked) });
+}
+
+function lastCheckOut(sessions: readonly AttendanceSession[]): string | null {
+  for (let i = sessions.length - 1; i >= 0; i -= 1) {
+    const out = sessions[i].out;
+    if (out) {
+      return out;
+    }
+  }
+  return null;
 }
 
 /** `HH:mm:ss` in Asia/Kolkata, or `HH:mm` when motion is reduced (R7.11, R12.7). */

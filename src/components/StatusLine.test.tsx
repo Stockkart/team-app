@@ -36,9 +36,9 @@ describe('StatusLine (R7.11, R12.9)', () => {
     expect(announce).toHaveBeenCalledTimes(1);
     expect(announce).toHaveBeenLastCalledWith('In since 09:12');
 
-    rerender(<StatusLine text="Done for today · 8 h 05 m" testID="line" />);
+    rerender(<StatusLine text="Out since 18:05 · worked 8 h 05 m" testID="line" />);
     expect(announce).toHaveBeenCalledTimes(2);
-    expect(announce).toHaveBeenLastCalledWith('Done for today · 8 h 05 m');
-    expect(screen.getByTestId('line').textContent).toBe('Done for today · 8 h 05 m');
+    expect(announce).toHaveBeenLastCalledWith('Out since 18:05 · worked 8 h 05 m');
+    expect(screen.getByTestId('line').textContent).toBe('Out since 18:05 · worked 8 h 05 m');
   });
 });
