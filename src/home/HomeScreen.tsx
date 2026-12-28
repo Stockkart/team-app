@@ -43,12 +43,14 @@ import {
   AppText,
   Avatar,
   Badge,
+  DangerButton,
   GradientHeader,
   IconButton,
   ModuleTile,
   Screen,
 } from '../components';
 import { t } from '../i18n';
+import { logOut } from '../join/logOut';
 import { useAvatarSource } from '../join/screenSupport';
 import { useInbox } from '../join/useInbox';
 import { tilesFor, type Tile } from '../modules/registry';
@@ -294,6 +296,19 @@ export function WorkerHomeScreen({
           </View>
         ))}
       </View>
+      {/* An owner with only Team tiles has no Profile tile, where Log out normally lives. */}
+      {!state.modules.includes('PROFILE') ? (
+        <View style={{ marginTop: tokens.space.lg, marginBottom: tokens.space.sm }}>
+          <DangerButton
+            label={t('common.logOut')}
+            question={t('common.logOutQuestion')}
+            explanation={t('common.logOutExplanation')}
+            cancelLabel={t('common.cancel')}
+            onConfirm={() => void logOut(deps, shell)}
+            testID="home-log-out"
+          />
+        </View>
+      ) : null}
     </Screen>
   );
 }
