@@ -105,6 +105,7 @@ export type {
   EmployeeStatus,
   HrNotificationResponse,
   HrNotificationType,
+  HrPermissionName,
   JoinOutcome,
   JoinRequestDecision,
   JoinRequestDetail,
@@ -122,6 +123,9 @@ export type {
   RejectJoinRequestRequest,
   ShopLookupResponse,
   ShopLookupRow,
+  TeamCounts,
+  TeamModuleKey,
+  TeamSection,
   UpdateWorkerProfileRequest,
   WorkerAccount,
   WorkerAccountRole,
@@ -136,7 +140,13 @@ export type {
   WorkerStateResponse,
   WorkerToday,
 } from './worker.types.js';
-export { MODULE_KEYS, WORKER_NOTIFICATION_TYPES, isModuleKey } from './worker.types.js';
+export {
+  MODULE_KEYS,
+  TEAM_MODULE_KEYS,
+  WORKER_NOTIFICATION_TYPES,
+  isModuleKey,
+  isTeamModuleKey,
+} from './worker.types.js';
 
 export type {
   CancelLeaveRequest,

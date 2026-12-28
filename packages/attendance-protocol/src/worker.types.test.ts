@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   MODULE_KEYS,
+  TEAM_MODULE_KEYS,
   WORKER_NOTIFICATION_TYPES,
   isModuleKey,
+  isTeamModuleKey,
   type BulkJoinResult,
   type HrNotificationType,
   type JoinOutcome,
@@ -10,6 +12,7 @@ import {
   type JoinRequestRow,
   type JoinRequestSelfResponse,
   type ModuleKey,
+  type TeamSection,
   type WorkerJoinStatus,
   type WorkerProfileResponse,
   type WorkerState,
@@ -48,6 +51,29 @@ describe('worker wire types', () => {
       'JOIN_REQUEST_REJECTED',
       'PROFILE_REQUESTED',
     ]);
+  });
+
+  it('knows the Team tiles of this version; an owner without an employee carries a team (team-app-manager R1)', () => {
+    expect(TEAM_MODULE_KEYS).toEqual(['APPROVALS', 'TEAM_TODAY', 'EMPLOYEES']);
+    expect(isTeamModuleKey('APPROVALS')).toBe(true);
+    expect(isTeamModuleKey('LEAVE_CALENDAR')).toBe(false);
+    expect(isTeamModuleKey('')).toBe(false);
+    const team: TeamSection = {
+      shopId: 's1',
+      shopName: 'Sri Ganesh Stores',
+      permissions: ['APPROVE_LEAVE', 'VIEW_ATTENDANCE'],
+      modules: ['APPROVALS', 'TEAM_TODAY'],
+      counts: { approvals: 4 },
+    };
+    const state: WorkerStateResponse = {
+      state: 'STAFF_NO_EMPLOYEE',
+      account: { userId: 'u1', name: 'Ali', email: 'ali@example.com', role: 'OWNER' },
+      modules: [],
+      notifications: { unread: 0, top: [] },
+      team,
+      serverTime: '2026-12-27T10:00:00Z',
+    };
+    expect(state.team?.counts.approvals).toBe(4);
   });
 
   it('a PENDING state carries the one open request as {id, shopName, status, requestedAt} (R3.10)', () => {
