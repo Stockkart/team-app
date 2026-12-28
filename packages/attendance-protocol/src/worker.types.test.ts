@@ -54,9 +54,18 @@ describe('worker wire types', () => {
   });
 
   it('knows the Team tiles of this version; an owner without an employee carries a team (team-app-manager R1)', () => {
-    expect(TEAM_MODULE_KEYS).toEqual(['APPROVALS', 'TEAM_TODAY', 'EMPLOYEES']);
+    expect(TEAM_MODULE_KEYS).toEqual([
+      'APPROVALS',
+      'TEAM_TODAY',
+      'LEAVE_CALENDAR',
+      'EMPLOYEES',
+      'NOTICES_SEND',
+      'PAYROLL',
+      'ADVANCES',
+    ]);
     expect(isTeamModuleKey('APPROVALS')).toBe(true);
-    expect(isTeamModuleKey('LEAVE_CALENDAR')).toBe(false);
+    expect(isTeamModuleKey('LEAVE_CALENDAR')).toBe(true);
+    expect(isTeamModuleKey('DOCUMENTS')).toBe(false);
     expect(isTeamModuleKey('')).toBe(false);
     const team: TeamSection = {
       shopId: 's1',

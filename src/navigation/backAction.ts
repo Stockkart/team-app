@@ -51,6 +51,10 @@ export const MODULE_ROUTES: readonly RouteName[] = [
   ROUTES.TeamApprovals,
   ROUTES.TeamToday,
   ROUTES.TeamEmployees,
+  ROUTES.TeamLeaveCalendar,
+  ROUTES.TeamNotices,
+  ROUTES.TeamPayroll,
+  ROUTES.TeamAdvances,
 ];
 
 /** Sub-screens and their parent (the `SignedOut` parent of `PhoneAndPhoto` included). */

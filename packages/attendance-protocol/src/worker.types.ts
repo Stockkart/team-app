@@ -98,10 +98,25 @@ export function isModuleKey(key: string): key is ModuleKey {
  * The Team tiles a staff login may open in the app (team-app-manager R1.2), in server order. Like
  * {@link ModuleKey}, the server's list is `string[]` and an unknown key is the update tile.
  */
-export type TeamModuleKey = 'APPROVALS' | 'TEAM_TODAY' | 'EMPLOYEES';
+export type TeamModuleKey =
+  | 'APPROVALS'
+  | 'TEAM_TODAY'
+  | 'LEAVE_CALENDAR'
+  | 'EMPLOYEES'
+  | 'NOTICES_SEND'
+  | 'PAYROLL'
+  | 'ADVANCES';
 
 /** Every {@link TeamModuleKey}, in the order the server sends them. */
-export const TEAM_MODULE_KEYS: readonly TeamModuleKey[] = ['APPROVALS', 'TEAM_TODAY', 'EMPLOYEES'];
+export const TEAM_MODULE_KEYS: readonly TeamModuleKey[] = [
+  'APPROVALS',
+  'TEAM_TODAY',
+  'LEAVE_CALENDAR',
+  'EMPLOYEES',
+  'NOTICES_SEND',
+  'PAYROLL',
+  'ADVANCES',
+];
 
 /** True when `key` is a {@link TeamModuleKey} this app version knows. */
 export function isTeamModuleKey(key: string): key is TeamModuleKey {

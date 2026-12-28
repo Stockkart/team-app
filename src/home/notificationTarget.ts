@@ -40,6 +40,7 @@ const TARGETS: Readonly<Record<string, NotificationTarget>> = {
   ATTENDANCE_REQUESTED: 'APPROVALS',
   PROFILE_CHANGE_REQUESTED: 'APPROVALS',
   JOIN_REQUEST_RECEIVED: 'APPROVALS',
+  PAY_QUERY: 'PAYROLL',
 };
 
 export function notificationTarget(type: string | null | undefined): NotificationTarget | null {

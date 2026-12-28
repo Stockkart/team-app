@@ -53,6 +53,10 @@ import { NoticesModule } from '../src/modules/NoticesModule';
 import { ApprovalsModule } from '../src/modules/ApprovalsModule';
 import { EmployeesModule } from '../src/modules/EmployeesModule';
 import { TeamTodayModule } from '../src/modules/TeamTodayModule';
+import { AdvancesModule } from '../src/modules/AdvancesModule';
+import { LeaveCalendarModule } from '../src/modules/LeaveCalendarModule';
+import { PayrollStatusModule } from '../src/modules/PayrollStatusModule';
+import { SendNoticesModule } from '../src/modules/SendNoticesModule';
 import { teamHarness, teamState } from './team-harness';
 import { PayModule } from '../src/modules/PayModule';
 import { CodeAttemptLockout } from '../src/pairing/CodeAttemptLockout';
@@ -1140,6 +1144,49 @@ const pairCode = teamCase(
   1,
 );
 
+const leaveCalendar = teamCase(
+  'Team · Leave calendar',
+  (h) => (
+    <LeaveCalendarModule
+      deps={h.deps}
+      shell={h.shell}
+      state={teamState()}
+      onBack={vi.fn()}
+      now={() => Date.UTC(2026, 11, 27, 10)}
+    />
+  ),
+  () => screen.findByTestId('leave-day-2026-12-28'),
+  1,
+);
+
+const sendNotices = teamCase(
+  'Team · Send notices',
+  (h) => <SendNoticesModule deps={h.deps} shell={h.shell} onBack={vi.fn()} />,
+  () => screen.findByTestId('sent-notice-n1'),
+  1,
+);
+
+const payrollStatus = teamCase(
+  'Team · Payroll',
+  (h) => <PayrollStatusModule deps={h.deps} shell={h.shell} state={teamState()} onBack={vi.fn()} />,
+  () => screen.findByTestId('payroll-run-r11'),
+  0,
+);
+
+const advances = teamCase(
+  'Team · Advances',
+  (h) => (
+    <AdvancesModule
+      deps={h.deps}
+      shell={h.shell}
+      onBack={vi.fn()}
+      now={() => Date.UTC(2026, 11, 27, 10)}
+    />
+  ),
+  () => screen.findByTestId('advance-v2'),
+  1,
+);
+
 export const SCREEN_CASES: readonly ScreenCase[] = [
   signIn(false),
   signIn(true),
@@ -1185,4 +1232,8 @@ export const SCREEN_CASES: readonly ScreenCase[] = [
   teamMark,
   employees,
   pairCode,
+  leaveCalendar,
+  sendNotices,
+  payrollStatus,
+  advances,
 ];

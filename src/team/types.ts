@@ -130,3 +130,112 @@ export interface TeamEmployeesPage {
   items: TeamEmployee[];
   page: PageMeta;
 }
+
+// ---- phase 2 (team-app-manager R9–R12) --------------------------------------------------------
+
+/** One cell of the month register (web `MonthRegisterCell`). */
+export interface TeamMonthCell {
+  status: DayStatus;
+  halfDayLeave?: boolean | null;
+  future?: boolean | null;
+}
+
+/** One employee of the month register (web `MonthRegisterRow`), cells in `dates` order. */
+export interface TeamMonthRow {
+  employeeId: string;
+  code: string;
+  name: string;
+  cells: TeamMonthCell[];
+}
+
+/** `GET /hr/attendance/month?period=` (web `MonthRegisterResponse`). */
+export interface TeamMonthRegister {
+  period: string;
+  locked: boolean;
+  dates: string[];
+  rows: TeamMonthRow[];
+}
+
+/** `LeaveTypeResponse` (web). */
+export interface TeamLeaveType {
+  id: string;
+  name: string;
+  paid?: boolean | null;
+  active?: boolean | null;
+}
+
+/** `RecordLeaveRequest` (web): leave recorded for someone, approved at once. */
+export interface TeamRecordLeave {
+  employeeId: string;
+  leaveTypeId: string;
+  fromDate: string;
+  toDate: string;
+  halfDay?: boolean | null;
+  reason?: string | null;
+}
+
+/** `LeavePreviewResponse` (web), the fields the record form shows. */
+export interface TeamLeavePreview {
+  days: number;
+  paid: boolean;
+  available?: number | null;
+  exceedsBalance: boolean;
+  blocked?: boolean | null;
+  blockedMessage?: string | null;
+}
+
+export type PayrollRunStatus = 'DRAFT' | 'FINALISING' | 'FINALISED' | 'REOPENING';
+
+/** `PayrollRunResponse` (web), list and detail. */
+export interface TeamPayrollRun {
+  id: string;
+  period: string;
+  fromDate?: string | null;
+  toDate?: string | null;
+  status: PayrollRunStatus;
+  totals?: { gross: number; deductions: number; net: number; employeeCount: number } | null;
+  finalisedAt?: string | null;
+  lines?:
+    | {
+        id: string;
+        employeeId: string;
+        employeeSnapshot: { name: string; code: string };
+        net: number;
+        paymentStatus?: 'PENDING' | 'PAYING' | 'PAID' | 'UNDOING' | null;
+      }[]
+    | null;
+}
+
+/** `UnmarkedDaysResponse` (web). */
+export interface TeamUnmarkedDays {
+  period: string;
+  employees: { employeeId: string; code: string; name: string; dates: string[] }[];
+}
+
+export type HrPaymentMethod = 'CASH' | 'BANK' | 'UPI';
+
+/** `AdvanceResponse` (web). */
+export interface TeamAdvance {
+  id: string;
+  employeeId: string;
+  employeeCode?: string | null;
+  employeeName?: string | null;
+  date: string;
+  amount: number;
+  monthlyDeduction: number;
+  paidBy: HrPaymentMethod;
+  note?: string | null;
+  status: 'ACTIVE' | 'CANCELLED';
+  recovered: number;
+  outstanding: number;
+}
+
+/** `RecordAdvanceRequest` (web). */
+export interface TeamRecordAdvance {
+  employeeId: string;
+  date: string;
+  amount: number;
+  monthlyDeduction: number;
+  paidBy: HrPaymentMethod;
+  note?: string | null;
+}

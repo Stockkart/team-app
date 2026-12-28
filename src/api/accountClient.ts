@@ -78,6 +78,10 @@ import type {
   JoinRequestsPageResponse,
   PairingCodeResponse,
   PairingStateResponse,
+  CreateNoticeRequest,
+  NoticeRecipientResponse,
+  NoticeResponse,
+  NoticesPageResponse,
 } from '@stockkart/attendance-protocol';
 
 import type { AccountProfile, StoredAccount } from '../state/authStore';
@@ -90,6 +94,14 @@ import type {
   TeamLeaveRequestsPage,
   TeamMarkUnmarkedResult,
   TeamSaveDayRow,
+  TeamAdvance,
+  TeamLeavePreview,
+  TeamLeaveType,
+  TeamMonthRegister,
+  TeamPayrollRun,
+  TeamRecordAdvance,
+  TeamRecordLeave,
+  TeamUnmarkedDays,
 } from '../team/types';
 import {
   DEFAULT_TIMEOUT_MS,
@@ -249,6 +261,17 @@ export const TEAM_ROUTES = {
   pairingCodes: (id: string) => `/hr/employees/${encodeURIComponent(id)}/pairing-codes`,
   unpair: (id: string) => `/hr/employees/${encodeURIComponent(id)}/pairing/unpair`,
   requestProfile: (id: string) => `/hr/employees/${encodeURIComponent(id)}/request-profile`,
+  month: '/hr/attendance/month',
+  leaveTypes: '/hr/leave-types',
+  leavePreview: '/hr/leave-requests/preview',
+  notices: '/hr/notices',
+  notice: (id: string) => `/hr/notices/${encodeURIComponent(id)}`,
+  noticeRecipients: '/hr/notices/recipients',
+  noticeWithdraw: (id: string) => `/hr/notices/${encodeURIComponent(id)}/withdraw`,
+  payrollRuns: '/hr/payroll-runs',
+  payrollRun: (id: string) => `/hr/payroll-runs/${encodeURIComponent(id)}`,
+  payrollUnmarked: (id: string) => `/hr/payroll-runs/${encodeURIComponent(id)}/unmarked`,
+  advances: '/hr/advances',
 } as const;
 
 export const ACCOUNT_ROUTES = {
@@ -787,6 +810,84 @@ export class AccountClient {
   /** Asks the employee to fill in their details in the app (ADD_EDIT_EMPLOYEES). */
   teamRequestProfile(employeeId: string): Promise<TeamEmployee> {
     return this.session<TeamEmployee>('POST', TEAM_ROUTES.requestProfile(employeeId));
+  }
+
+  // ---- Team phase 2: leave calendar, notices, payroll, advances (team-app-manager R9–R12) ----
+
+  /** The month register of a salary month (`YYYY-MM`, named by the month it ends) (VIEW_ATTENDANCE). */
+  teamMonth(period: string): Promise<TeamMonthRegister> {
+    return this.session<TeamMonthRegister>('GET', TEAM_ROUTES.month, {
+      query: `period=${encodeURIComponent(period)}`,
+    });
+  }
+
+  teamLeaveTypes(): Promise<TeamLeaveType[]> {
+    return this.session<TeamLeaveType[]>('GET', TEAM_ROUTES.leaveTypes);
+  }
+
+  /** Working days and the balance for leave about to be recorded (MARK_ATTENDANCE). */
+  teamLeavePreview(body: TeamRecordLeave): Promise<TeamLeavePreview> {
+    const query = [
+      `employeeId=${encodeURIComponent(body.employeeId)}`,
+      `leaveTypeId=${encodeURIComponent(body.leaveTypeId)}`,
+      `from=${body.fromDate}`,
+      `to=${body.toDate}`,
+      ...(body.halfDay ? ['halfDay=true'] : []),
+    ].join('&');
+    return this.session<TeamLeavePreview>('GET', TEAM_ROUTES.leavePreview, { query });
+  }
+
+  /** Leave recorded for someone, approved at once (MARK_ATTENDANCE). */
+  teamRecordLeave(body: TeamRecordLeave): Promise<TeamLeaveRequest> {
+    return this.session<TeamLeaveRequest>('POST', TEAM_ROUTES.leaveRequests, { body });
+  }
+
+  /** The shop's notices, newest first (SEND_NOTICES). */
+  teamNotices(page: number): Promise<NoticesPageResponse> {
+    return this.session<NoticesPageResponse>('GET', TEAM_ROUTES.notices, {
+      query: `page=${page}&size=20`,
+    });
+  }
+
+  /** One notice with who read it (SEND_NOTICES). */
+  teamNotice(id: string): Promise<NoticeResponse> {
+    return this.session<NoticeResponse>('GET', TEAM_ROUTES.notice(id));
+  }
+
+  teamNoticeRecipients(): Promise<NoticeRecipientResponse[]> {
+    return this.session<NoticeRecipientResponse[]>('GET', TEAM_ROUTES.noticeRecipients);
+  }
+
+  teamSendNotice(body: CreateNoticeRequest): Promise<NoticeResponse> {
+    return this.session<NoticeResponse>('POST', TEAM_ROUTES.notices, { body });
+  }
+
+  teamWithdrawNotice(id: string): Promise<NoticeResponse> {
+    return this.session<NoticeResponse>('POST', TEAM_ROUTES.noticeWithdraw(id));
+  }
+
+  /** Every salary month's run, newest first (RUN_PAYROLL or RECORD_PAYMENTS). */
+  teamPayrollRuns(): Promise<TeamPayrollRun[]> {
+    return this.session<TeamPayrollRun[]>('GET', TEAM_ROUTES.payrollRuns);
+  }
+
+  teamPayrollRun(id: string): Promise<TeamPayrollRun> {
+    return this.session<TeamPayrollRun>('GET', TEAM_ROUTES.payrollRun(id));
+  }
+
+  /** Who still has days not marked in a draft month (RUN_PAYROLL). */
+  teamPayrollUnmarked(id: string): Promise<TeamUnmarkedDays> {
+    return this.session<TeamUnmarkedDays>('GET', TEAM_ROUTES.payrollUnmarked(id));
+  }
+
+  /** The shop's newest advances (MANAGE_ADVANCES). */
+  teamAdvances(): Promise<TeamAdvance[]> {
+    return this.session<TeamAdvance[]>('GET', TEAM_ROUTES.advances);
+  }
+
+  /** Records a cash, bank or UPI advance (MANAGE_ADVANCES). */
+  teamRecordAdvance(body: TeamRecordAdvance): Promise<TeamAdvance> {
+    return this.session<TeamAdvance>('POST', TEAM_ROUTES.advances, { body });
   }
 
   // ---- transport ----

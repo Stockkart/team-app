@@ -45,6 +45,7 @@ import { useAppState, type ShellActions } from '../app/useAppState';
 import { useConfirmSheet } from '../components';
 import { t } from '../i18n';
 import {
+  AdvancesModule,
   ApprovalsModule,
   AttendanceModule,
   BlockedScreen,
@@ -55,15 +56,18 @@ import {
   EmployeesModule,
   HistoryModule,
   JoinShopScreen,
+  LeaveCalendarModule,
   LeaveModule,
   MarkRequestModule,
   NoticesModule,
   NotificationsScreen,
   PayModule,
+  PayrollStatusModule,
   OfflineScreen,
   PairScreen,
   PhoneAndPhotoScreen,
   ProfileScreen,
+  SendNoticesModule,
   SignInScreen,
   TeamTodayModule,
   WaitingScreen,
@@ -487,6 +491,52 @@ function homeGroup(route: Extract<AppRoute, { name: 'Home' }>, ctx: GroupContext
           </Refocus>
         )}
       </Stack.Screen>
+      <Stack.Screen name={ROUTES.TeamLeaveCalendar}>
+        {({ navigation }) => (
+          <Refocus shell={shell}>
+            <LeaveCalendarModule
+              deps={deps}
+              shell={shell}
+              state={state}
+              onBack={() => navigation.popTo(ROUTES.Home)}
+            />
+          </Refocus>
+        )}
+      </Stack.Screen>
+      <Stack.Screen name={ROUTES.TeamNotices}>
+        {({ navigation }) => (
+          <Refocus shell={shell}>
+            <SendNoticesModule
+              deps={deps}
+              shell={shell}
+              onBack={() => navigation.popTo(ROUTES.Home)}
+            />
+          </Refocus>
+        )}
+      </Stack.Screen>
+      <Stack.Screen name={ROUTES.TeamPayroll}>
+        {({ navigation }) => (
+          <Refocus shell={shell}>
+            <PayrollStatusModule
+              deps={deps}
+              shell={shell}
+              state={state}
+              onBack={() => navigation.popTo(ROUTES.Home)}
+            />
+          </Refocus>
+        )}
+      </Stack.Screen>
+      <Stack.Screen name={ROUTES.TeamAdvances}>
+        {({ navigation }) => (
+          <Refocus shell={shell}>
+            <AdvancesModule
+              deps={deps}
+              shell={shell}
+              onBack={() => navigation.popTo(ROUTES.Home)}
+            />
+          </Refocus>
+        )}
+      </Stack.Screen>
       <Stack.Screen name={ROUTES.Pay}>
         {({ navigation }) => (
           <Refocus shell={shell}>
@@ -542,6 +592,10 @@ const MODULE_ROUTE: Record<
   | 'TeamApprovals'
   | 'TeamToday'
   | 'TeamEmployees'
+  | 'TeamLeaveCalendar'
+  | 'TeamNotices'
+  | 'TeamPayroll'
+  | 'TeamAdvances'
 > = {
   ATTENDANCE: ROUTES.Attendance,
   HISTORY: ROUTES.History,
@@ -552,6 +606,10 @@ const MODULE_ROUTE: Record<
   APPROVALS: ROUTES.TeamApprovals,
   TEAM_TODAY: ROUTES.TeamToday,
   EMPLOYEES: ROUTES.TeamEmployees,
+  LEAVE_CALENDAR: ROUTES.TeamLeaveCalendar,
+  NOTICES_SEND: ROUTES.TeamNotices,
+  PAYROLL: ROUTES.TeamPayroll,
+  ADVANCES: ROUTES.TeamAdvances,
 };
 
 /**

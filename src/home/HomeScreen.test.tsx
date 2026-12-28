@@ -407,7 +407,7 @@ describe('Team tiles (team-app-manager R1.4, R1.5, R6.4)', () => {
     shopId: 's1',
     shopName: 'Fix Test Store',
     permissions: ['APPROVE_LEAVE', 'VIEW_ATTENDANCE'],
-    modules: ['APPROVALS', 'TEAM_TODAY', 'PAYROLL'],
+    modules: ['APPROVALS', 'TEAM_TODAY', 'DOCUMENTS'],
     counts: { approvals: 4 },
   };
 
@@ -418,7 +418,7 @@ describe('Team tiles (team-app-manager R1.4, R1.5, R6.4)', () => {
     expect(screen.getByTestId('home-shop').textContent).toBe('Fix Test Store');
     expect(screen.getByTestId('home-team-approvals')).toBeTruthy();
     expect(screen.getByTestId('home-team-team_today')).toBeTruthy();
-    expect(screen.getByTestId('home-team-update-payroll')).toBeTruthy();
+    expect(screen.getByTestId('home-team-update-documents')).toBeTruthy();
     expect(screen.queryByText(STRINGS_EN['home.teamHeading'])).toBeNull();
     expect(screen.queryByTestId('home-module-attendance')).toBeNull();
     fireEvent.click(screen.getByTestId('home-team-approvals'));

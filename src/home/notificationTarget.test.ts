@@ -35,6 +35,7 @@ describe('notificationTarget', () => {
     ]) {
       expect(notificationTarget(type)).toBe('APPROVALS');
     }
+    expect(notificationTarget('PAY_QUERY')).toBe('PAYROLL');
   });
 
   it('is null for a join decision, a type this version does not know, or none', () => {

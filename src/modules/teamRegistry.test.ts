@@ -13,10 +13,10 @@ import { TEAM_MODULES, teamCan, teamTilesFor } from './teamRegistry';
 
 describe('teamTilesFor', () => {
   it('maps known keys and keeps unknown ones as the update tile, in server order, once each', () => {
-    const tiles = teamTilesFor(['EMPLOYEES', 'LEAVE_CALENDAR', 'APPROVALS', 'EMPLOYEES']);
+    const tiles = teamTilesFor(['EMPLOYEES', 'DOCUMENTS', 'APPROVALS', 'EMPLOYEES']);
     expect(tiles.map((t) => `${t.kind}:${t.key}`)).toEqual([
       'module:EMPLOYEES',
-      'update:LEAVE_CALENDAR',
+      'update:DOCUMENTS',
       'module:APPROVALS',
     ]);
   });
@@ -30,7 +30,7 @@ describe('teamTilesFor', () => {
   it('for any server list: one tile per distinct key, same order, known exactly when the protocol knows it', () => {
     const key = fc.oneof(
       fc.constantFrom(...TEAM_MODULE_KEYS),
-      fc.constantFrom('toString', 'approvals', '', 'PAYROLL'),
+      fc.constantFrom('toString', 'approvals', '', 'DOCUMENTS'),
       fc.string(),
     );
     fc.assert(

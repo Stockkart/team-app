@@ -17,11 +17,16 @@ import type { AppDeps } from '../src/app/deps';
 import type { ShellActions } from '../src/app/useAppState';
 import type { StoredWorkerState } from '../src/state/authStore';
 import type {
+  TeamAdvance,
   TeamDailyRegister,
   TeamDayRow,
   TeamEmployee,
+  TeamLeavePreview,
   TeamLeaveRequest,
+  TeamMonthRegister,
+  TeamPayrollRun,
 } from '../src/team/types';
+import type { HrNotificationResponse, NoticeResponse } from '@stockkart/attendance-protocol';
 
 export const ALL_PERMISSIONS = [
   'VIEW_ATTENDANCE',
@@ -29,6 +34,10 @@ export const ALL_PERMISSIONS = [
   'APPROVE_LEAVE',
   'VIEW_EMPLOYEES',
   'ADD_EDIT_EMPLOYEES',
+  'VIEW_SALARIES',
+  'RUN_PAYROLL',
+  'MANAGE_ADVANCES',
+  'SEND_NOTICES',
 ];
 
 export function teamState(permissions: string[] = ALL_PERMISSIONS): StoredWorkerState {
@@ -39,7 +48,15 @@ export function teamState(permissions: string[] = ALL_PERMISSIONS): StoredWorker
       shopId: 's1',
       shopName: 'Fix Test Store',
       permissions,
-      modules: ['APPROVALS', 'TEAM_TODAY', 'EMPLOYEES'],
+      modules: [
+        'APPROVALS',
+        'TEAM_TODAY',
+        'LEAVE_CALENDAR',
+        'EMPLOYEES',
+        'NOTICES_SEND',
+        'PAYROLL',
+        'ADVANCES',
+      ],
       counts: { approvals: 5 },
     },
   };
@@ -175,6 +192,128 @@ export const CODE: PairingCodeResponse = {
   expiresAt: '2026-12-27T10:15:00Z',
 };
 
+/** December 2026 (named by the month it ends): Ravi off 28–29 Dec, Asha a half day on 30 Dec. */
+export const MONTH: TeamMonthRegister = {
+  period: '2026-12',
+  locked: false,
+  dates: ['2026-12-26', '2026-12-27', '2026-12-28', '2026-12-29', '2026-12-30'],
+  rows: [
+    {
+      employeeId: 'e1',
+      code: 'EMP-001',
+      name: 'Ravi Kumar',
+      cells: [
+        { status: 'LEAVE' },
+        { status: 'PRESENT' },
+        { status: 'LEAVE' },
+        { status: 'LEAVE' },
+        { status: 'UNMARKED' },
+      ],
+    },
+    {
+      employeeId: 'e2',
+      code: 'EMP-002',
+      name: 'Asha Devi',
+      cells: [
+        { status: 'PRESENT' },
+        { status: 'PRESENT' },
+        { status: 'UNMARKED' },
+        { status: 'UNMARKED' },
+        { status: 'PRESENT', halfDayLeave: true },
+      ],
+    },
+  ],
+};
+
+export const SENT: NoticeResponse = {
+  id: 'n1',
+  title: 'Shop closed on 1 Jan',
+  body: 'We open again on 2 Jan.',
+  important: true,
+  audience: 'EVERYONE',
+  status: 'ACTIVE',
+  sentByName: 'Fix Owner',
+  createdAt: '2026-12-26T05:30:00Z',
+  recipientCount: 2,
+  readCount: 1,
+  recipients: [
+    { employeeId: 'e1', name: 'Ravi Kumar', read: true },
+    { employeeId: 'e2', name: 'Asha Devi', read: false },
+  ],
+};
+
+export const RUNS: TeamPayrollRun[] = [
+  {
+    id: 'r12',
+    period: '2026-12',
+    status: 'DRAFT',
+    totals: { gross: 36000, deductions: 0, net: 36000, employeeCount: 2 },
+  },
+  {
+    id: 'r11',
+    period: '2026-11',
+    status: 'FINALISED',
+    totals: { gross: 35100, deductions: 0, net: 35100, employeeCount: 2 },
+  },
+];
+
+export const RUN_DETAIL: TeamPayrollRun = {
+  ...RUNS[1],
+  fromDate: '2026-11-01',
+  toDate: '2026-11-30',
+  lines: [
+    {
+      id: 'x1',
+      employeeId: 'e1',
+      employeeSnapshot: { name: 'Ravi Kumar', code: 'EMP-001' },
+      net: 17700,
+      paymentStatus: 'PAID',
+    },
+    {
+      id: 'x2',
+      employeeId: 'e2',
+      employeeSnapshot: { name: 'Asha Devi', code: 'EMP-002' },
+      net: 17400,
+      paymentStatus: 'PENDING',
+    },
+  ],
+};
+
+export const PAY_QUESTION: HrNotificationResponse = {
+  id: 'q1',
+  type: 'PAY_QUERY',
+  text: 'Asha Devi about November 2026: I was present on 10 Nov',
+  createdAt: '2026-12-02T10:00:00Z',
+  read: false,
+};
+
+export const ADVANCES: TeamAdvance[] = [
+  {
+    id: 'v1',
+    employeeId: 'e1',
+    employeeName: 'Ravi Kumar',
+    date: '2026-10-01',
+    amount: 5000,
+    monthlyDeduction: 1000,
+    paidBy: 'CASH',
+    status: 'ACTIVE',
+    recovered: 5000,
+    outstanding: 0,
+  },
+  {
+    id: 'v2',
+    employeeId: 'e2',
+    employeeName: 'Asha Devi',
+    date: '2026-12-10',
+    amount: 3000,
+    monthlyDeduction: 1000,
+    paidBy: 'UPI',
+    status: 'ACTIVE',
+    recovered: 0,
+    outstanding: 3000,
+  },
+];
+
 export function teamHarness() {
   const account = {
     teamLeaveRequests: vi.fn(async (status: string) => ({
@@ -219,6 +358,40 @@ export function teamHarness() {
     teamPairing: vi.fn(async () => PAIRED),
     teamPairingCode: vi.fn(async () => CODE),
     teamUnpair: vi.fn(async (): Promise<PairingStateResponse> => ({ state: 'NOT_PAIRED' })),
+    teamMonth: vi.fn(async () => MONTH),
+    teamLeaveTypes: vi.fn(async () => [
+      { id: 't1', name: 'Casual', paid: true, active: true },
+      { id: 't2', name: 'Sick', paid: true, active: true },
+    ]),
+    teamLeavePreview: vi.fn(
+      async (): Promise<TeamLeavePreview> => ({
+        days: 2,
+        paid: true,
+        available: 11,
+        exceedsBalance: false,
+      }),
+    ),
+    teamRecordLeave: vi.fn(async () => LEAVE),
+    teamNotices: vi.fn(async () => ({ items: [SENT], page: 0, size: 20, totalItems: 1 })),
+    teamNotice: vi.fn(async () => SENT),
+    teamNoticeRecipients: vi.fn(async () => [
+      { employeeId: 'e1', name: 'Ravi Kumar', read: false },
+      { employeeId: 'e2', name: 'Asha Devi', read: false },
+    ]),
+    teamSendNotice: vi.fn(async () => SENT),
+    teamWithdrawNotice: vi.fn(async () => ({ ...SENT, status: 'WITHDRAWN' as const })),
+    teamPayrollRuns: vi.fn(async () => RUNS),
+    teamPayrollRun: vi.fn(async (id: string) =>
+      id === 'r11' ? RUN_DETAIL : { ...RUNS[0], lines: [] },
+    ),
+    teamPayrollUnmarked: vi.fn(async () => ({
+      period: '2026-12',
+      employees: [{ employeeId: 'e2', code: 'EMP-002', name: 'Asha Devi', dates: ['2026-12-28'] }],
+    })),
+    teamAdvances: vi.fn(async () => ADVANCES),
+    teamRecordAdvance: vi.fn(async () => ADVANCES[1]),
+    notifications: vi.fn(async () => ({ items: [PAY_QUESTION], unread: 1 })),
+    markRead: vi.fn(async () => ({ read: true })),
     teamRequestProfile: vi.fn(async () => ({
       ...EMPLOYEES[0],
       profileRequestedAt: '2026-12-27T10:00:00Z',

@@ -53,6 +53,10 @@ export const ROUTES = {
   TeamApprovals: 'TeamApprovals',
   TeamToday: 'TeamToday',
   TeamEmployees: 'TeamEmployees',
+  TeamLeaveCalendar: 'TeamLeaveCalendar',
+  TeamNotices: 'TeamNotices',
+  TeamPayroll: 'TeamPayroll',
+  TeamAdvances: 'TeamAdvances',
   EditDetails: 'EditDetails',
   CompleteProfile: 'CompleteProfile',
   Pair: 'Pair',
@@ -126,6 +130,10 @@ export type RootStackParamList = {
   TeamApprovals: undefined;
   TeamToday: undefined;
   TeamEmployees: undefined;
+  TeamLeaveCalendar: undefined;
+  TeamNotices: undefined;
+  TeamPayroll: undefined;
+  TeamAdvances: undefined;
   EditDetails: undefined;
   CompleteProfile: undefined;
   Pair: undefined;

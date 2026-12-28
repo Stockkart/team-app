@@ -17,7 +17,14 @@ export interface TeamModuleDef {
   /** The string id of the tile label (`t(label)`). */
   label: StringId;
   /** The route the tile opens. */
-  screen: 'TeamApprovals' | 'TeamToday' | 'TeamEmployees';
+  screen:
+    | 'TeamApprovals'
+    | 'TeamToday'
+    | 'TeamEmployees'
+    | 'TeamLeaveCalendar'
+    | 'TeamNotices'
+    | 'TeamPayroll'
+    | 'TeamAdvances';
   tint: ModuleTileTint;
 }
 
@@ -40,6 +47,25 @@ export const TEAM_MODULES: Record<TeamModuleKey, TeamModuleDef> = {
     screen: 'TeamEmployees',
     tint: 'accent',
   },
+  LEAVE_CALENDAR: {
+    icon: 'calendar',
+    label: 'teamModule.leaveCalendar',
+    screen: 'TeamLeaveCalendar',
+    tint: 'brandSoft',
+  },
+  NOTICES_SEND: {
+    icon: 'bell',
+    label: 'teamModule.notices',
+    screen: 'TeamNotices',
+    tint: 'brandSoft',
+  },
+  PAYROLL: {
+    icon: 'document',
+    label: 'teamModule.payroll',
+    screen: 'TeamPayroll',
+    tint: 'successSoft',
+  },
+  ADVANCES: { icon: 'store', label: 'teamModule.advances', screen: 'TeamAdvances', tint: 'accent' },
 };
 
 /** One Team tile: a known one, or the update tile for a key this version does not know. */
