@@ -701,6 +701,12 @@ export const STRINGS_EN = {
   'paidBy.cash': 'Cash',
   'paidBy.bank': 'Bank',
   'paidBy.upi': 'UPI',
+  'staffProfile.role': 'Role',
+  'staffProfile.editOnWeb': 'Change your name, phone or photo on the Stockkart website.',
+  'staffRole.owner': 'Owner',
+  'staffRole.admin': 'Admin',
+  'staffRole.manager': 'Manager',
+  'staffRole.cashier': 'Cashier',
 } as const satisfies Record<string, string>;
 
 /** An id in {@link STRINGS_EN}. */

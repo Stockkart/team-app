@@ -69,6 +69,7 @@ import {
   ProfileScreen,
   SendNoticesModule,
   SignInScreen,
+  StaffProfileScreen,
   TeamTodayModule,
   WaitingScreen,
   WorkerHomeScreen,
@@ -547,15 +548,26 @@ function homeGroup(route: Extract<AppRoute, { name: 'Home' }>, ctx: GroupContext
       <Stack.Screen name={ROUTES.Profile}>
         {({ navigation }) => (
           <Refocus shell={shell}>
-            <ProfileScreen
-              deps={deps}
-              shell={shell}
-              state={state}
-              profile={profile}
-              onEditDetails={() => navigation.navigate(ROUTES.EditDetails)}
-              onCompleteProfile={() => navigation.navigate(ROUTES.CompleteProfile)}
-              onBack={() => navigation.popTo(ROUTES.Home)}
-            />
+            {state.modules.includes('PROFILE') ? (
+              <ProfileScreen
+                deps={deps}
+                shell={shell}
+                state={state}
+                profile={profile}
+                onEditDetails={() => navigation.navigate(ROUTES.EditDetails)}
+                onCompleteProfile={() => navigation.navigate(ROUTES.CompleteProfile)}
+                onBack={() => navigation.popTo(ROUTES.Home)}
+              />
+            ) : (
+              // an owner or manager with Team tiles only (team-app-manager)
+              <StaffProfileScreen
+                deps={deps}
+                shell={shell}
+                state={state}
+                profile={profile}
+                onBack={() => navigation.popTo(ROUTES.Home)}
+              />
+            )}
           </Refocus>
         )}
       </Stack.Screen>

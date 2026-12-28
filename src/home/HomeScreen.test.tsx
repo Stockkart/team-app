@@ -442,17 +442,18 @@ describe('Team tiles (team-app-manager R1.4, R1.5, R6.4)', () => {
     expect(screen.getByTestId('home-module-attendance')).toBeTruthy();
   });
 
-  it('an owner with Team tiles only can log out from Home, after a confirm', async () => {
-    const h = harness();
-    renderHome(h, { state: { state: 'STAFF_NO_EMPLOYEE', modules: [], team: TEAM } });
-    fireEvent.click(screen.getByTestId('home-log-out'));
-    fireEvent.click(await screen.findByTestId('home-log-out-sheet-confirm'));
-    await waitFor(() => expect(h.account.logout).toHaveBeenCalled());
+  it('an owner with Team tiles only gets the Profile tile, which opens Profile', () => {
+    const { onOpenModule } = renderHome(harness(), {
+      state: { state: 'STAFF_NO_EMPLOYEE', modules: [], team: TEAM },
+    });
+    fireEvent.click(screen.getByTestId('home-team-profile'));
+    expect(onOpenModule).toHaveBeenCalledWith('PROFILE');
   });
 
-  it('with a Profile tile, Log out stays in Profile', () => {
+  it('with the worker Profile tile, no second one in the Team block', () => {
     renderHome(harness(), { state: { ...ACTIVE, team: TEAM } });
-    expect(screen.queryByTestId('home-log-out')).toBeNull();
+    expect(screen.queryByTestId('home-team-profile')).toBeNull();
+    expect(screen.getByTestId('home-module-profile')).toBeTruthy();
   });
 
   it('a worker sees no Team block', () => {

@@ -43,17 +43,15 @@ import {
   AppText,
   Avatar,
   Badge,
-  DangerButton,
   GradientHeader,
   IconButton,
   ModuleTile,
   Screen,
 } from '../components';
 import { t } from '../i18n';
-import { logOut } from '../join/logOut';
 import { useAvatarSource } from '../join/screenSupport';
 import { useInbox } from '../join/useInbox';
-import { tilesFor, type Tile } from '../modules/registry';
+import { MODULES, tilesFor, type Tile } from '../modules/registry';
 import { teamTilesFor, type TeamTile } from '../modules/teamRegistry';
 import { displayDate, kolkataDate } from '../punch/kolkata';
 import type { AccountProfile, StoredWorkerState } from '../state/authStore';
@@ -135,6 +133,8 @@ export function WorkerHomeScreen({
   const approvals = state.team?.counts.approvals ?? 0;
   // Headings only when both blocks show: a manager who is also an employee (team-app-manager D2).
   const headings = teamTiles.length > 0 && tiles.length > 0;
+  // Profile (with Log out) is a worker module; a login with Team tiles only gets the same tile,
+  // which opens the staff Profile (team-app-manager).
   const renderTeamTile = (tile: TeamTile) =>
     tile.kind === 'module' ? (
       <ModuleTile
@@ -195,6 +195,28 @@ export function WorkerHomeScreen({
         testID={`home-module-update-${tile.key.toLowerCase()}`}
       />
     );
+
+  const teamCells = [
+    ...teamTiles.map((tile) => ({ key: tile.key, element: renderTeamTile(tile) })),
+    ...(teamTiles.length > 0 && !state.modules.includes('PROFILE')
+      ? [
+          {
+            key: 'PROFILE',
+            element: (
+              <ModuleTile
+                key="PROFILE"
+                icon={MODULES.PROFILE.icon}
+                label={t(MODULES.PROFILE.label)}
+                size="half"
+                tint={MODULES.PROFILE.tint}
+                onPress={() => onOpenModule('PROFILE')}
+                testID="home-team-profile"
+              />
+            ),
+          },
+        ]
+      : []),
+  ];
 
   const header = (
     <GradientHeader style={{ paddingTop: insets.top + tokens.space.lg }} testID="home-header">
@@ -261,13 +283,13 @@ export function WorkerHomeScreen({
       {teamTiles.length > 0 ? (
         <View style={{ marginTop: tokens.space.sm }} testID="home-team">
           {headings ? <SectionHeading text={t('home.teamHeading')} /> : null}
-          {pairs(teamTiles).map((row, index) => (
+          {pairs(teamCells).map((row, index) => (
             <View
-              key={row.map((tile) => tile.key).join('|')}
+              key={row.map((cell) => cell.key).join('|')}
               style={{ flexDirection: 'row', gap: tokens.space.sm, marginBottom: tokens.space.sm }}
               testID={`home-team-row-${index}`}
             >
-              {row.map(renderTeamTile)}
+              {row.map((cell) => cell.element)}
               {row.length === 1 ? <View style={{ flex: 1 }} /> : null}
             </View>
           ))}
@@ -296,19 +318,6 @@ export function WorkerHomeScreen({
           </View>
         ))}
       </View>
-      {/* An owner with only Team tiles has no Profile tile, where Log out normally lives. */}
-      {!state.modules.includes('PROFILE') ? (
-        <View style={{ marginTop: tokens.space.lg, marginBottom: tokens.space.sm }}>
-          <DangerButton
-            label={t('common.logOut')}
-            question={t('common.logOutQuestion')}
-            explanation={t('common.logOutExplanation')}
-            cancelLabel={t('common.cancel')}
-            onConfirm={() => void logOut(deps, shell)}
-            testID="home-log-out"
-          />
-        </View>
-      ) : null}
     </Screen>
   );
 }

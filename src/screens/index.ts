@@ -53,3 +53,4 @@ export { HISTORY_FROM_CACHE, HistoryScreen, lastUpdatedLine } from './HistoryScr
 export type { HistoryScreenDeps, HistoryScreenProps } from './HistoryScreen';
 export { REMOVE_PHONE, REMOVE_PHONE_CONFIRM, SettingsScreen } from './SettingsScreen';
 export type { SettingsScreenDeps, SettingsScreenProps } from './SettingsScreen';
+export { StaffProfileScreen, type StaffProfileScreenProps } from '../profile/StaffProfileScreen';
