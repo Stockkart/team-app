@@ -12,7 +12,7 @@
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 
-import type { ModuleKey } from '@stockkart/attendance-protocol';
+import type { ModuleKey, TeamModuleKey } from '@stockkart/attendance-protocol';
 
 import type { ShellScreenProps } from '../app/screenProps';
 import { EmptyState, ListCard, ListRow, PrimaryButton, Screen, SkeletonList } from '../components';
@@ -25,7 +25,7 @@ import { notificationTarget, openTarget } from './notificationTarget';
 
 export interface NotificationsScreenProps extends ShellScreenProps {
   onBack: () => void;
-  onOpenModule: (key: ModuleKey) => void;
+  onOpenModule: (key: ModuleKey | TeamModuleKey) => void;
   onOpenMarkRequest: () => void;
 }
 

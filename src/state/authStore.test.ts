@@ -502,3 +502,27 @@ function toProfileOf(a: StoredAccount) {
   const { accessToken: _token, ...profile } = a;
   return profile;
 }
+
+describe('toStoredState: the Team section (team-app-manager R1)', () => {
+  const team = {
+    shopId: 's1',
+    shopName: 'Fix Test Store',
+    permissions: ['APPROVE_LEAVE', 'VIEW_ATTENDANCE'],
+    modules: ['APPROVALS', 'TEAM_TODAY'],
+    counts: { approvals: 3 },
+  };
+
+  it('keeps a whole section', () => {
+    expect(toStoredState({ state: 'STAFF_NO_EMPLOYEE', modules: [], team }).team).toEqual(team);
+  });
+
+  it('drops a null or broken section', () => {
+    expect(
+      toStoredState({ state: 'STAFF_NO_EMPLOYEE', modules: [], team: null }),
+    ).not.toHaveProperty('team');
+    const broken = { ...team, counts: {} } as unknown as typeof team;
+    expect(
+      toStoredState({ state: 'STAFF_NO_EMPLOYEE', modules: [], team: broken }),
+    ).not.toHaveProperty('team');
+  });
+});

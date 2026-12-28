@@ -303,6 +303,34 @@ describe('resolve: a state answer (R5.5, R6.1)', () => {
     expect(route).toMatchObject({ name: 'Blocked', kind: 'staff_no_employee' });
   });
 
+  it('STAFF_NO_EMPLOYEE with a Team section → Home, Team tiles only; the section is stored (team-app-manager R1.4)', () => {
+    const team = {
+      shopId: 's1',
+      shopName: 'Fix Test Store',
+      permissions: ['APPROVE_LEAVE'],
+      modules: ['APPROVALS'],
+      counts: { approvals: 2 },
+    };
+    const { route, stored: after } = resolve(
+      stored(),
+      answer({ state: 'STAFF_NO_EMPLOYEE', account: { ...ACCOUNT, role: 'OWNER' }, team }),
+    );
+    expect(route).toMatchObject({ name: 'Home', offline: false });
+    expect(after.lastState?.team).toEqual(team);
+  });
+
+  it('ACTIVE with a Team section keeps it next to the worker modules (team-app-manager R1.5)', () => {
+    const team = {
+      shopId: 's1',
+      shopName: 'S',
+      permissions: ['VIEW_ATTENDANCE'],
+      modules: ['TEAM_TODAY'],
+      counts: { approvals: 0 },
+    };
+    const { route } = resolve(stored(), answer({ state: 'ACTIVE', modules: ['ATTENDANCE'], team }));
+    expect(route).toMatchObject({ name: 'Home', state: { modules: ['ATTENDANCE'], team } });
+  });
+
   it('routeFor maps every server state', () => {
     expect(routeFor({ state: 'NO_SHOP', modules: [] }).name).toBe('Join');
     expect(routeFor({ state: 'PENDING', modules: [] }).name).toBe('Waiting');

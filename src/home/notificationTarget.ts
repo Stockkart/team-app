@@ -15,9 +15,9 @@
  *   `null`: the caller
  *   re-reads the state, which decides the screen.
  */
-import type { ModuleKey } from '@stockkart/attendance-protocol';
+import type { ModuleKey, TeamModuleKey } from '@stockkart/attendance-protocol';
 
-export type NotificationTarget = ModuleKey | 'MARK_REQUEST';
+export type NotificationTarget = ModuleKey | TeamModuleKey | 'MARK_REQUEST';
 
 const TARGETS: Readonly<Record<string, NotificationTarget>> = {
   PROFILE_REQUESTED: 'PROFILE',
@@ -34,6 +34,12 @@ const TARGETS: Readonly<Record<string, NotificationTarget>> = {
   ATTENDANCE_REQUEST_REJECTED: 'MARK_REQUEST',
   PAYSLIP_READY: 'PAY',
   SALARY_PAID: 'PAY',
+  // A manager's rows: something waits for a decision (team-app-manager R6.3)
+  LEAVE_REQUESTED: 'APPROVALS',
+  LEAVE_CANCEL_REQUESTED: 'APPROVALS',
+  ATTENDANCE_REQUESTED: 'APPROVALS',
+  PROFILE_CHANGE_REQUESTED: 'APPROVALS',
+  JOIN_REQUEST_RECEIVED: 'APPROVALS',
 };
 
 export function notificationTarget(type: string | null | undefined): NotificationTarget | null {
@@ -46,7 +52,7 @@ export function notificationTarget(type: string | null | undefined): Notificatio
 /** Opens what a notification is about through the screen's navigation callbacks. */
 export function openTarget(
   target: NotificationTarget,
-  onOpenModule: (key: ModuleKey) => void,
+  onOpenModule: (key: ModuleKey | TeamModuleKey) => void,
   onOpenMarkRequest: () => void,
 ): void {
   if (target === 'MARK_REQUEST') {

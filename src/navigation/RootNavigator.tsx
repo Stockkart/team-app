@@ -37,7 +37,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { ActivityIndicator, BackHandler, StyleSheet, View } from 'react-native';
 
-import type { ModuleKey } from '@stockkart/attendance-protocol';
+import type { ModuleKey, TeamModuleKey } from '@stockkart/attendance-protocol';
 
 import type { AppDeps } from '../app/deps';
 import type { AppRoute } from '../app/AppStateMachine';
@@ -45,12 +45,14 @@ import { useAppState, type ShellActions } from '../app/useAppState';
 import { useConfirmSheet } from '../components';
 import { t } from '../i18n';
 import {
+  ApprovalsModule,
   AttendanceModule,
   BlockedScreen,
   CompleteProfileScreen,
   ConsentScreen,
   CreateAccountScreen,
   EditDetailsScreen,
+  EmployeesModule,
   HistoryModule,
   JoinShopScreen,
   LeaveModule,
@@ -63,6 +65,7 @@ import {
   PhoneAndPhotoScreen,
   ProfileScreen,
   SignInScreen,
+  TeamTodayModule,
   WaitingScreen,
   WorkerHomeScreen,
 } from '../screens';
@@ -448,6 +451,42 @@ function homeGroup(route: Extract<AppRoute, { name: 'Home' }>, ctx: GroupContext
           </Refocus>
         )}
       </Stack.Screen>
+      <Stack.Screen name={ROUTES.TeamApprovals}>
+        {({ navigation }) => (
+          <Refocus shell={shell}>
+            <ApprovalsModule
+              deps={deps}
+              shell={shell}
+              state={state}
+              onBack={() => navigation.popTo(ROUTES.Home)}
+            />
+          </Refocus>
+        )}
+      </Stack.Screen>
+      <Stack.Screen name={ROUTES.TeamToday}>
+        {({ navigation }) => (
+          <Refocus shell={shell}>
+            <TeamTodayModule
+              deps={deps}
+              shell={shell}
+              state={state}
+              onBack={() => navigation.popTo(ROUTES.Home)}
+            />
+          </Refocus>
+        )}
+      </Stack.Screen>
+      <Stack.Screen name={ROUTES.TeamEmployees}>
+        {({ navigation }) => (
+          <Refocus shell={shell}>
+            <EmployeesModule
+              deps={deps}
+              shell={shell}
+              state={state}
+              onBack={() => navigation.popTo(ROUTES.Home)}
+            />
+          </Refocus>
+        )}
+      </Stack.Screen>
       <Stack.Screen name={ROUTES.Pay}>
         {({ navigation }) => (
           <Refocus shell={shell}>
@@ -493,8 +532,16 @@ function homeGroup(route: Extract<AppRoute, { name: 'Home' }>, ctx: GroupContext
 
 /** The route each known module key opens (R6.4). */
 const MODULE_ROUTE: Record<
-  ModuleKey,
-  'Attendance' | 'History' | 'Leave' | 'Notices' | 'Pay' | 'Profile'
+  ModuleKey | TeamModuleKey,
+  | 'Attendance'
+  | 'History'
+  | 'Leave'
+  | 'Notices'
+  | 'Pay'
+  | 'Profile'
+  | 'TeamApprovals'
+  | 'TeamToday'
+  | 'TeamEmployees'
 > = {
   ATTENDANCE: ROUTES.Attendance,
   HISTORY: ROUTES.History,
@@ -502,6 +549,9 @@ const MODULE_ROUTE: Record<
   NOTICES: ROUTES.Notices,
   PAY: ROUTES.Pay,
   PROFILE: ROUTES.Profile,
+  APPROVALS: ROUTES.TeamApprovals,
+  TEAM_TODAY: ROUTES.TeamToday,
+  EMPLOYEES: ROUTES.TeamEmployees,
 };
 
 /**

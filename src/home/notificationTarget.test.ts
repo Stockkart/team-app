@@ -1,7 +1,7 @@
 /**
  * Where a notification opens, for Home's banners and the Notifications list.
  *
- * **Validates: Requirements R10.1; team-app-fixes R2.2**
+ * **Validates: Requirements R10.1; team-app-fixes R2.2; team-app-manager R6.3**
  */
 import { describe, expect, it, vi } from 'vitest';
 
@@ -25,11 +25,20 @@ describe('notificationTarget', () => {
     expect(notificationTarget('DEVICE_REPLACED')).toBe('ATTENDANCE');
   });
 
+  it("opens Approvals for a manager's rows (team-app-manager R6.3)", () => {
+    for (const type of [
+      'LEAVE_REQUESTED',
+      'LEAVE_CANCEL_REQUESTED',
+      'ATTENDANCE_REQUESTED',
+      'PROFILE_CHANGE_REQUESTED',
+      'JOIN_REQUEST_RECEIVED',
+    ]) {
+      expect(notificationTarget(type)).toBe('APPROVALS');
+    }
+  });
+
   it('is null for a join decision, a type this version does not know, or none', () => {
     expect(notificationTarget('JOIN_REQUEST_APPROVED')).toBeNull();
-    // Rows for approvers: the Team app has no approver screens.
-    expect(notificationTarget('LEAVE_CANCEL_REQUESTED')).toBeNull();
-    expect(notificationTarget('PROFILE_CHANGE_REQUESTED')).toBeNull();
     expect(notificationTarget('SOMETHING_NEW')).toBeNull();
     expect(notificationTarget('toString')).toBeNull();
     expect(notificationTarget(undefined)).toBeNull();

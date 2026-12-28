@@ -50,6 +50,10 @@ import { HistoryModule } from '../src/modules/HistoryModule';
 import { LeaveModule } from '../src/modules/LeaveModule';
 import { MarkRequestModule } from '../src/modules/MarkRequestModule';
 import { NoticesModule } from '../src/modules/NoticesModule';
+import { ApprovalsModule } from '../src/modules/ApprovalsModule';
+import { EmployeesModule } from '../src/modules/EmployeesModule';
+import { TeamTodayModule } from '../src/modules/TeamTodayModule';
+import { teamHarness, teamState } from './team-harness';
 import { PayModule } from '../src/modules/PayModule';
 import { CodeAttemptLockout } from '../src/pairing/CodeAttemptLockout';
 import { PairingFlow } from '../src/pairing/PairingFlow';
@@ -1029,6 +1033,113 @@ const completeProfile: ScreenCase = {
 };
 
 /** Every worker-app screen, each in the states the design's screen inventory names. */
+// ---- Team tiles (team-app-manager) ----
+
+const teamHome = home(
+  { state: 'STAFF_NO_EMPLOYEE', modules: [], team: teamState().team },
+  false,
+  'owner, Team tiles only',
+);
+
+function teamCase(
+  name: string,
+  open: (h: ReturnType<typeof teamHarness>) => ReactElement,
+  ready: () => Promise<unknown>,
+  primaryButtons: 0 | 1,
+): ScreenCase {
+  return {
+    name,
+    element: () => open(teamHarness()),
+    ready,
+    primaryButtons,
+  };
+}
+
+const approvals = teamCase(
+  'Team · Approvals',
+  (h) => <ApprovalsModule deps={h.deps} shell={h.shell} state={teamState()} onBack={vi.fn()} />,
+  () => screen.findByTestId('approval-l1'),
+  0,
+);
+
+const approval = teamCase(
+  'Team · Approvals · one',
+  (h) => <ApprovalsModule deps={h.deps} shell={h.shell} state={teamState()} onBack={vi.fn()} />,
+  async () => {
+    (await screen.findByTestId('approval-l1')).click();
+    await screen.findByTestId('approval-approve');
+  },
+  1,
+);
+
+const teamToday = teamCase(
+  'Team · Team today',
+  (h) => (
+    <TeamTodayModule
+      deps={h.deps}
+      shell={h.shell}
+      state={teamState()}
+      onBack={vi.fn()}
+      now={() => NOW}
+    />
+  ),
+  () => screen.findByTestId('team-day-e1'),
+  0,
+);
+
+const teamMark = teamCase(
+  'Team · Mark day',
+  (h) => (
+    <TeamTodayModule
+      deps={h.deps}
+      shell={h.shell}
+      state={teamState()}
+      onBack={vi.fn()}
+      now={() => NOW}
+    />
+  ),
+  async () => {
+    (await screen.findByTestId('team-day-e1')).click();
+    (await screen.findByTestId('team-day-mark')).click();
+    await screen.findByTestId('team-mark-save');
+  },
+  1,
+);
+
+const employees = teamCase(
+  'Team · Employees',
+  (h) => (
+    <EmployeesModule
+      deps={h.deps}
+      shell={h.shell}
+      state={teamState()}
+      onBack={vi.fn()}
+      now={() => NOW}
+    />
+  ),
+  () => screen.findByTestId('employee-e1'),
+  0,
+);
+
+const pairCode = teamCase(
+  'Team · Pair a phone',
+  (h) => (
+    <EmployeesModule
+      deps={h.deps}
+      shell={h.shell}
+      state={teamState()}
+      onBack={vi.fn()}
+      now={() => NOW}
+    />
+  ),
+  async () => {
+    (await screen.findByTestId('employee-e1')).click();
+    (await screen.findByTestId('employee-pair')).click();
+    await screen.findByTestId('pair-code-text');
+  },
+  1,
+);
+
 export const SCREEN_CASES: readonly ScreenCase[] = [
   signIn(false),
   signIn(true),
@@ -1067,4 +1178,11 @@ export const SCREEN_CASES: readonly ScreenCase[] = [
   editDetails(false),
   editDetails(true),
   completeProfile,
+  teamHome,
+  approvals,
+  approval,
+  teamToday,
+  teamMark,
+  employees,
+  pairCode,
 ];
