@@ -94,6 +94,7 @@ function harness(record: PairingRecord | null) {
     punchFlow: {},
     sync: {},
     signer: {},
+    presence: {},
     onPairingEnded: vi.fn((listener: (ended: PairingEnded) => void) => {
       listeners.add(listener);
       return () => listeners.delete(listener);
@@ -161,13 +162,15 @@ describe('AttendanceModule (R7.1, R7.2, R7.8)', () => {
     expect(screen.getByTestId('punch-screen').getAttribute('data-enabled')).toBe('true');
     expect(screen.queryByTestId('attendance-code')).toBeNull();
     expect(screen.queryByTestId('screen-attendance-footer')).toBeNull();
-    // The same deps object the navigator passes (R7.6): client, store, flow, sync, signer.
-    expect(mounted.deps.at(-1)).toEqual({
+    // The same deps object the navigator passes (R7.6): client, store, flow, sync, signer, and
+    // presence for the Away alerts disclosure (away-alerts L3.2).
+    expect(mounted.deps.at(-1)).toStrictEqual({
       client: h.deps.client,
       pairingStore: h.deps.pairingStore,
       punchFlow: h.deps.punchFlow,
       sync: h.deps.sync,
       signer: h.deps.signer,
+      presence: h.deps.presence,
     });
   });
 
