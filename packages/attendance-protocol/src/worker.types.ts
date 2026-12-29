@@ -63,7 +63,9 @@ export type HrNotificationType =
   | 'LEAVE_CANCEL_KEPT'
   | 'PROFILE_CHANGE_REQUESTED'
   | 'PROFILE_CHANGE_APPROVED'
-  | 'PROFILE_CHANGE_REJECTED';
+  | 'PROFILE_CHANGE_REJECTED'
+  | 'PRESENCE_AWAY'
+  | 'PRESENCE_AWAY_SELF';
 
 /** The four notification types this feature adds, for exhaustive rendering tests. */
 export const WORKER_NOTIFICATION_TYPES: readonly HrNotificationType[] = [

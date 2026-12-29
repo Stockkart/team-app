@@ -29,6 +29,7 @@ export type AppErrorCode =
   | 'HR_PAIRING_CODE_LOCKED'
   | 'HR_OUTSIDE_SHOP'
   | 'HR_LOCATION_UNCLEAR'
+  | 'HR_LOCATION_OFF'
   | 'HR_EMPLOYEE_NOT_EMPLOYED'
   | 'HR_DAY_HAS_LEAVE'
   | 'HR_PERIOD_LOCKED';
@@ -55,6 +56,7 @@ export const SERVER_MESSAGES: Readonly<Record<AppErrorCode, string>> = {
   HR_PAIRING_CODE_LOCKED: 'Too many wrong codes. Wait %d minutes and try again.',
   HR_OUTSIDE_SHOP: "You're not at the shop",
   HR_LOCATION_UNCLEAR: 'Location is not clear, please try again near a window',
+  HR_LOCATION_OFF: 'Turn on location on your phone to check in',
   HR_EMPLOYEE_NOT_EMPLOYED: "You are not employed on today's date",
   HR_DAY_HAS_LEAVE: 'You are on approved leave today',
   HR_PERIOD_LOCKED: 'Payroll for this month is finalised, so attendance cannot be recorded',

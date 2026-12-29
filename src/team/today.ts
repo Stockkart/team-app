@@ -72,6 +72,11 @@ export function sessionsText(sessions: readonly AttendanceSession[]): string {
   return sessions.map((s) => `${s.in}–${s.out ?? ''}`).join(', ');
 }
 
+/** "14:05–14:30, 16:10–" for the away stretches; empty for none. */
+export function awayText(row: TeamDayRow): string {
+  return (row.awaySessions ?? []).map((a) => `${a.from}–${a.to ?? ''}`).join(', ');
+}
+
 /** "6 h 10 m", "45 m"; null for none. */
 export function workedText(minutes: number | null | undefined): string | null {
   if (minutes == null || minutes <= 0) {

@@ -56,6 +56,8 @@ import { teamTilesFor, type TeamTile } from '../modules/teamRegistry';
 import { displayDate, kolkataDate } from '../punch/kolkata';
 import type { AccountProfile, StoredWorkerState } from '../state/authStore';
 import { useTheme } from '../theme';
+import type { AppDeps } from '../app/deps';
+import type { PresenceControl } from '../presence/expoPresence';
 import { greetingFor, kolkataHour } from './greeting';
 import { statusLine } from './statusLine';
 
@@ -71,6 +73,8 @@ export interface WorkerHomeScreenProps extends ShellScreenProps {
   /** Phone clock in epoch milliseconds; `Date.now` on the phone. */
   now?: () => number;
 }
+
+type AppDepsPresence = Pick<PresenceControl, 'sync' | 'flush'>;
 
 /** The avatar on the band (design "Home header": 56 dp, `onSoft`). */
 export const HOME_AVATAR_SIZE = 56;
@@ -106,6 +110,23 @@ export function WorkerHomeScreen({
   const greeting = greetingFor(kolkataHour(nowMs), name);
   const avatar = useAvatarSource(deps.account, profile?.photoUrl);
   const inbox = useInbox(deps, shell);
+
+  // Away alerts (away-alerts L3.1): start or stop the shop geofence from the state's today, and
+  // send any crossings the phone saved; a no-op without a pairing or without Away alerts.
+  const checkedIn = state.today?.date === todayDate && state.today?.nextDirection === 'OUT';
+  useEffect(() => {
+    // test harnesses build partial deps; the phone always has both
+    const presence: AppDepsPresence | undefined = deps.presence;
+    const pairingStore: Pick<AppDeps['pairingStore'], 'load'> | undefined = deps.pairingStore;
+    if (offline || !presence || !pairingStore) {
+      return;
+    }
+    void (async () => {
+      const record = await pairingStore.load().catch(() => null);
+      await presence.sync({ location: record?.location ?? null, checkedIn });
+      await presence.flush();
+    })();
+  }, [deps.presence, deps.pairingStore, offline, checkedIn]);
   const unreadNotices = useUnreadNotices(deps, shell, {
     enabled: !offline && state.modules.includes('NOTICES'),
     fromState: state.unreadNotices,

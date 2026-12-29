@@ -32,6 +32,7 @@
  * manipulator behind the profile photo (R1.7); `openUrl` opens the web's password reset page in the
  * browser; `foreground` is the `AppState` event the shell re-resolves on.
  */
+import { expoPresence, type PresenceControl } from '../presence/expoPresence';
 import { Linking } from 'react-native';
 
 import { AccountClient } from '../api/accountClient';
@@ -102,6 +103,8 @@ export interface AppDeps {
   photo: PhotoModules;
   /** Opens a web page in the phone's browser ("Forgot password?" → the web reset page, R1.6). */
   openUrl: (url: string) => Promise<void>;
+  /** Away alerts: the shop geofence while checked in, and the location settings page (away-alerts). */
+  presence: PresenceControl;
   /** The HR-module pairing flow over the worker pairing endpoints (R7.2). */
   workerPairingFlow: PairingFlow;
   /** The app came to the foreground: the shell re-resolves (R3.10). */
@@ -144,7 +147,11 @@ export function createAppDeps(): AppDeps {
 
   const pairingStore = new PairingStore({
     randomUUID: expoRandomUUID,
-    deleteKeys: () => signer.deleteKeys(),
+    deleteKeys: async () => {
+      // the pairing is ending: nothing to watch for it any more (away-alerts L3.1)
+      await expoPresence.stop();
+      await signer.deleteKeys();
+    },
     deleteQueue: deleteQueueDatabase,
     forgetOwner: () => authStore.clearPairingOwner(),
   });
@@ -216,6 +223,7 @@ export function createAppDeps(): AppDeps {
     account,
     googleSignIn: nativeGoogleSignIn,
     photo: expoPhotoModules,
+    presence: expoPresence,
     openUrl: async (url) => {
       await Linking.openURL(url);
     },

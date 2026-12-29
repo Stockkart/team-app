@@ -33,6 +33,8 @@ import type {
   AppStatusResponse,
   ConsentResponse,
   ConsentVersion,
+  PresenceEventsRequest,
+  PresenceEventsResponse,
   PunchResponse,
   Sha256,
   UnpairResponse,
@@ -106,6 +108,7 @@ export const ROUTES = {
   punches: '/hr/attendance-app/punches',
   consent: '/hr/attendance-app/consent',
   unpairMe: '/hr/attendance-app/pairings/me/unpair',
+  presenceEvents: '/hr/attendance-app/presence-events',
 } as const;
 
 // --- outcomes ---
@@ -205,6 +208,14 @@ export class AppClient {
   /** "Remove this phone" (R3.7). Needs the server; a {@link NotReachable} means still paired. */
   unpairMe(): Promise<UnpairResponse> {
     return this.signed<UnpairResponse>('POST', ROUTES.unpairMe);
+  }
+
+  /**
+   * Geofence events (away-alerts L3.3): the device signature only, no fingerprint, so it works from
+   * the background. 1–20 events; resending an id is harmless.
+   */
+  postPresenceEvents(request: PresenceEventsRequest): Promise<PresenceEventsResponse> {
+    return this.signed<PresenceEventsResponse>('POST', ROUTES.presenceEvents, { body: request });
   }
 
   // ---- transport ----

@@ -17,6 +17,7 @@ import { tokenNameOf } from '../../test-support/tokens';
 import { NotReachable, ServerRefusal } from '../api/appClient';
 import { STRINGS_EN, t } from '../i18n';
 import type { PunchContext, PunchResult } from '../punch/PunchFlow';
+import { LOCATION_OFF } from '../punch/PunchFlow';
 import type { QueuedPunch } from '../queue/PunchQueue';
 import type { QueueState } from '../queue/SyncWorker';
 import { OFFLINE_NOTICE, REFUSAL_OK } from '../screens/HomeScreen';
@@ -891,5 +892,78 @@ describe('PunchScreen, one punch at a time', () => {
     expectIdle(button);
     fireEvent.click(button);
     expect(h.run).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('PunchScreen · location and Away alerts (away-alerts L1.2, L3.1, L3.2)', () => {
+  function presence(granted: boolean) {
+    return {
+      backgroundGranted: vi.fn(async () => granted),
+      requestBackground: vi.fn(async () => true),
+      sync: vi.fn(async () => undefined),
+      openLocationSettings: vi.fn(async () => undefined),
+    };
+  }
+
+  it('location off: a warning card with the way to the location settings; nothing else changes', async () => {
+    const h = harness([ME], [{ kind: 'location_off', message: LOCATION_OFF }]);
+    const p = presence(true);
+    renderThemed(
+      <PunchScreen
+        deps={{ ...h.deps, presence: p }}
+        enabled
+        onHaveCode={h.onHaveCode}
+        onUnpaired={h.onUnpaired}
+      />,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: CHECK_IN }));
+    await waitFor(() =>
+      expect(outcomeCard().textContent).toContain('Turn on location on your phone to check in'),
+    );
+    fireEvent.click(screen.getByTestId('punch-screen-open-location'));
+    expect(p.openLocationSettings).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: CHECK_IN })).toBeTruthy();
+  });
+
+  it('Away alerts on without "Allow all the time": the disclosure card asks for it, then the watch starts', async () => {
+    const away: AppStatusResponse = {
+      ...ME,
+      ...IN_0912,
+      location: { ...ME.location, awayAlerts: { awayAfterMinutes: 10 } },
+    };
+    const h = harness([away]);
+    const p = presence(false);
+    renderThemed(
+      <PunchScreen
+        deps={{ ...h.deps, presence: p }}
+        enabled
+        onHaveCode={h.onHaveCode}
+        onUnpaired={h.onUnpaired}
+      />,
+    );
+    const card = await screen.findByTestId('punch-screen-away');
+    expect(card.textContent).toContain('even when the app is closed or not in use');
+    fireEvent.click(screen.getByTestId('punch-screen-away-allow'));
+    await waitFor(() => expect(p.requestBackground).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.queryByTestId('punch-screen-away')).toBeNull());
+    expect(p.sync).toHaveBeenLastCalledWith({ location: away.location, checkedIn: true });
+  });
+
+  it('without Away alerts: no card, and the watch is told to stop (not checked in)', async () => {
+    const h = harness([ME]);
+    const p = presence(false);
+    renderThemed(
+      <PunchScreen
+        deps={{ ...h.deps, presence: p }}
+        enabled
+        onHaveCode={h.onHaveCode}
+        onUnpaired={h.onUnpaired}
+      />,
+    );
+    await screen.findByRole('button', { name: CHECK_IN });
+    await waitFor(() => expect(p.sync).toHaveBeenCalled());
+    expect(screen.queryByTestId('punch-screen-away')).toBeNull();
+    expect(p.sync).toHaveBeenLastCalledWith({ location: ME.location, checkedIn: false });
+    expect(p.backgroundGranted).not.toHaveBeenCalled();
   });
 });
