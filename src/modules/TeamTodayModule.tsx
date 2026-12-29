@@ -42,6 +42,7 @@ import { FilterChips } from '../team/FilterChips';
 import { teamCan } from './teamRegistry';
 import { teamErrorText } from '../team/teamErrors';
 import {
+  awayText,
   cleanSessions,
   isIn,
   isNotIn,
@@ -353,6 +354,9 @@ function DayChips({ row }: { row: TeamDayRow }) {
   if (row.lateFromBreak) {
     chips.push({ label: t('teamToday.chipLateBreak'), tone: 'warning' });
   }
+  if (row.awaySessions && row.awaySessions.length > 0) {
+    chips.push({ label: t('teamToday.chipAway'), tone: 'warning' });
+  }
   if (chips.length === 0) {
     return null;
   }
@@ -396,6 +400,12 @@ function PersonDay({
   }
   if (row.lateFromBreak) {
     facts.push({ label: t('teamDay.flags'), value: t('teamToday.chipLateBreak') });
+  }
+  if (row.awaySessions && row.awaySessions.length > 0) {
+    facts.push({
+      label: t('teamDay.away'),
+      value: [awayText(row), workedText(row.awayMinutes)].filter(Boolean).join(' · '),
+    });
   }
   if (row.breakDeductedMinutes) {
     facts.push({

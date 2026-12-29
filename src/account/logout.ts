@@ -18,6 +18,8 @@ import type { AuthStore } from '../state/authStore';
 export interface LogoutDeps {
   account: Pick<AccountClient, 'logout'>;
   authStore: Pick<AuthStore, 'clearForLogout'>;
+  /** Away alerts stop with the session (away-alerts L3.1); absent in older callers' tests. */
+  presence?: { stop(): Promise<void> };
   /** Where a failed server call or store step is reported; neither stops the log out. */
   onError?: (context: string, error: unknown) => void;
 }
@@ -31,6 +33,7 @@ export async function logout(
   } catch (error) {
     deps.onError?.('logout call', error);
   }
+  await deps.presence?.stop();
   try {
     await deps.authStore.clearForLogout();
   } catch (error) {

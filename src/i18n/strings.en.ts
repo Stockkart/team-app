@@ -707,6 +707,13 @@ export const STRINGS_EN = {
   'staffRole.admin': 'Admin',
   'staffRole.manager': 'Manager',
   'staffRole.cashier': 'Cashier',
+  'attendance.openLocationSettings': 'Open location settings',
+  'attendance.awayTitle': 'Your shop uses Away alerts',
+  'attendance.awayDisclosure':
+    'Stockkart Team collects location data to tell your shop when you leave the shop area while you are checked in, even when the app is closed or not in use. Only "left" and "came back" and your distance from the shop are sent, never where you are. Choose "Allow all the time" to turn it on.',
+  'attendance.awayAllow': 'Allow location all the time',
+  'teamToday.chipAway': 'Away',
+  'teamDay.away': 'Away from shop',
 } as const satisfies Record<string, string>;
 
 /** An id in {@link STRINGS_EN}. */

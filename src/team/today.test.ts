@@ -7,6 +7,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  awayText,
   cleanSessions,
   isClockTime,
   isIn,
@@ -130,5 +131,14 @@ describe('cleanSessions', () => {
     expect(isClockTime('23:59')).toBe(true);
     expect(isClockTime('24:00')).toBe(false);
     expect(isClockTime('7:30')).toBe(false);
+  });
+});
+
+describe('awayText', () => {
+  it('lists the counted away stretches; an open one has no end', () => {
+    expect(
+      awayText(row({ awaySessions: [{ from: '14:05', to: '14:30' }, { from: '16:10' }] })),
+    ).toBe('14:05–14:30, 16:10–');
+    expect(awayText(row({}))).toBe('');
   });
 });

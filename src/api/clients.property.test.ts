@@ -237,6 +237,18 @@ const anyOp: fc.Arbitrary<Op> = fc.oneof(
   op('app', 'getPunches', 'envelope', dateRange),
   op('app', 'postConsent', 'envelope', fc.tuple(fc.integer({ min: 1, max: 9 }))),
   op('app', 'unpairMe', 'envelope'),
+  op(
+    'app',
+    'postPresenceEvents',
+    'envelope',
+    fc.tuple(
+      fc.record({
+        events: fc.constant([
+          { eventId: 'e-1', kind: 'LEFT' as const, phoneTime: '2026-12-29T09:00:00.000Z' },
+        ]),
+      }),
+    ),
+  ),
 );
 
 /** A Bearer token as stored: present, or absent as `null` or the empty string (both mean none). */

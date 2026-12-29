@@ -26,11 +26,11 @@
         "android.permission.CAMERA",
         "android.permission.ACCESS_FINE_LOCATION",
         "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_BACKGROUND_LOCATION",
         "android.permission.USE_BIOMETRIC"
       ],
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",
-        "android.permission.ACCESS_BACKGROUND_LOCATION",
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE"
       ]
@@ -65,9 +65,10 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Your location is used only to check that you are at the shop when you check in. Only the distance from the shop is sent, never your coordinates.",
-          "isAndroidBackgroundLocationEnabled": false,
-          "isIosBackgroundLocationEnabled": false
+          "locationWhenInUsePermission": "Your location is used to check that you are at the shop when you check in. Only the distance from the shop is sent, never your coordinates.",
+          "isAndroidBackgroundLocationEnabled": true,
+          "isIosBackgroundLocationEnabled": true,
+          "locationAlwaysAndWhenInUsePermission": "If your shop uses Away alerts, your location is also checked while you are checked in, even when the app is closed, to tell your shop when you leave the shop area. Only 'left' and 'came back' and the distance from the shop are sent, never your coordinates."
         }
       ],
       [

@@ -4,6 +4,7 @@ export type {
   AppConsentState,
   AppHealthAlert,
   AppHealthResponse,
+  AppAwayAlerts,
   AppLocationSettings,
   AppPunchFields,
   AppPunchOutcome,
@@ -34,6 +35,10 @@ export type {
   PunchSource,
   UnpairReason,
   UnpairResponse,
+  PresenceEvent,
+  PresenceEventKind,
+  PresenceEventsRequest,
+  PresenceEventsResponse,
 } from './types.js';
 
 export {
@@ -229,3 +234,4 @@ export type {
   WorkerStatutoryAmounts,
 } from './pay.types.js';
 export { PAY_QUERIES_PER_DAY, PAY_QUERY_MAX_NOTE } from './pay.types.js';
+export { MAX_PRESENCE_EVENTS } from './types.js';

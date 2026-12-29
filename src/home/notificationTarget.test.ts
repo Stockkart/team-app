@@ -36,6 +36,9 @@ describe('notificationTarget', () => {
       expect(notificationTarget(type)).toBe('APPROVALS');
     }
     expect(notificationTarget('PAY_QUERY')).toBe('PAYROLL');
+    // Away alerts (away-alerts L5.2)
+    expect(notificationTarget('PRESENCE_AWAY')).toBe('TEAM_TODAY');
+    expect(notificationTarget('PRESENCE_AWAY_SELF')).toBe('ATTENDANCE');
   });
 
   it('is null for a join decision, a type this version does not know, or none', () => {

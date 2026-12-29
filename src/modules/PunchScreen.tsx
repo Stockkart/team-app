@@ -39,6 +39,7 @@
  * "Inside shop" / "Outside shop" comes from the newest punch result (`locationCheckOf`), "Checking…"
  * before one is known or while a punch is in flight.
  */
+import type { PresenceControl } from '../presence/expoPresence';
 import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
@@ -94,6 +95,11 @@ import { biometricFailed, punchRefused, punchStored } from '../theme/haptics';
 export interface PunchScreenDeps extends HomeScreenDeps {
   /** The signer's capability feeds the biometric chip (R7.12); without it the chip reads "Not set up". */
   signer?: Pick<BiometricSigner, 'capability'>;
+  /** Away alerts and the location settings page (away-alerts L1.2, L3); absent in older tests. */
+  presence?: Pick<
+    PresenceControl,
+    'backgroundGranted' | 'requestBackground' | 'sync' | 'openLocationSettings'
+  >;
 }
 
 export interface PunchScreenProps {
@@ -119,6 +125,8 @@ interface Outcome {
   line?: string;
   /** Cleared by the next `/me` answer: the offline notice and "saved on your phone". */
   untilOnline: boolean;
+  /** The card offers the phone's location settings (away-alerts L1.2). */
+  openLocation?: boolean;
 }
 
 const EMPTY_QUEUE: QueueState = { waiting: 0, refused: [], newestDirection: null };
@@ -143,6 +151,8 @@ export function PunchScreen({
   const [capability, setCapability] = useState<SignerCapability | null>(null);
   const [lastCheck, setLastCheck] = useState<LocationCheck | null>(null);
   const [pulse, setPulse] = useState(0);
+  /** Away alerts are on for this person but the phone lacks "Allow all the time" (L3.2). */
+  const [awayNeedsPermission, setAwayNeedsPermission] = useState(false);
   const mounted = useRef(true);
   const clock = deps.clock ?? Date.now;
 
@@ -231,6 +241,42 @@ export function PunchScreen({
   const direction = nextDirectionFor(queue, status);
   const settings = status?.location ?? stored?.location ?? null;
 
+  // Away alerts (away-alerts L3.1, L3.2): watch the shop circle exactly while checked in, and say
+  // when the phone needs "Allow all the time" for it.
+  const presence = deps.presence;
+  const checkedIn = direction === 'OUT';
+  const awayOn = enabled && !!settings?.awayAlerts;
+  useEffect(() => {
+    if (!presence || !enabled) {
+      return;
+    }
+    let live = true;
+    void (async () => {
+      const granted = awayOn ? await presence.backgroundGranted() : true;
+      if (live) {
+        setAwayNeedsPermission(awayOn && !granted);
+      }
+      await presence.sync({ location: settings, checkedIn });
+    })();
+    return () => {
+      live = false;
+    };
+  }, [presence, enabled, awayOn, settings, checkedIn]);
+
+  const allowAlways = useCallback(async () => {
+    if (!presence) {
+      return;
+    }
+    const granted = await presence.requestBackground();
+    if (!mounted.current) {
+      return;
+    }
+    setAwayNeedsPermission(!granted);
+    if (granted) {
+      await presence.sync({ location: settings, checkedIn });
+    }
+  }, [presence, settings, checkedIn]);
+
   const onPunch = useCallback(async () => {
     if (punching.current || !enabled) {
       return;
@@ -303,6 +349,15 @@ export function PunchScreen({
         case 'signer_error':
           setOutcome({ tone: 'danger', ...splitMessage(result.message), untilOnline: false });
           onSignerError?.(result.code, result.message);
+          return;
+        case 'location_off':
+          setOutcome({
+            tone: 'warning',
+            ...splitMessage(result.message),
+            untilOnline: false,
+            openLocation: true,
+          });
+          void punchRefused();
           return;
         case 'unpaired':
           // PunchFlow has already wiped the phone.
@@ -380,7 +435,33 @@ export function PunchScreen({
             title={outcome.title}
             line={outcome.line}
             tone={outcome.tone}
+            action={
+              outcome.openLocation && presence ? (
+                <SecondaryButton
+                  label={t('attendance.openLocationSettings')}
+                  onPress={() => void presence.openLocationSettings()}
+                  testID={`${testID}-open-location`}
+                />
+              ) : undefined
+            }
             testID={`${testID}-outcome`}
+          />
+        </View>
+      ) : null}
+      {awayNeedsPermission ? (
+        <View style={gap}>
+          <StatusCard
+            title={t('attendance.awayTitle')}
+            line={t('attendance.awayDisclosure')}
+            tone="warning"
+            action={
+              <SecondaryButton
+                label={t('attendance.awayAllow')}
+                onPress={() => void allowAlways()}
+                testID={`${testID}-away-allow`}
+              />
+            }
+            testID={`${testID}-away`}
           />
         </View>
       ) : null}

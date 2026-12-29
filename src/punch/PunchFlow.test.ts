@@ -20,7 +20,7 @@ import { MemoryDatabase } from '../queue/memoryDb';
 import { PunchQueue } from '../queue/PunchQueue';
 import { base64Decode } from '../signer/base64';
 import { FakeBiometricSigner, verifyEcdsaSignature } from '../signer/FakeBiometricSigner';
-import { PunchFlow, confirmationLines, type PunchFlowDeps } from './PunchFlow';
+import { LOCATION_OFF, PunchFlow, confirmationLines, type PunchFlowDeps } from './PunchFlow';
 import { ALWAYS_REACHABLE, type Reachability } from './reachability';
 
 const PAIRING: PairingBootstrap = {
@@ -152,15 +152,22 @@ describe('PunchFlow (online path)', () => {
     });
   });
 
-  it('sends "no location" fields when the reader gives NO_LOCATION', async () => {
+  it('stops before the fingerprint when the shop checks location and the phone gives none (away-alerts L1.2)', async () => {
     const client = fakeClient([STORED]);
-    await flow({ client, locationReader: fakeReader('NO_LOCATION') }).run({ directionGuess: 'IN' });
-    expect(client.requests[0]).toMatchObject({
-      locationChecked: true,
-      distanceMetres: null,
-      accuracyMetres: null,
-      mock: false,
+    const prompts: string[] = [];
+    const original = signer.signPunch.bind(signer);
+    signer.signPunch = async (bytes, prompt) => {
+      prompts.push('biometric');
+      return original(bytes, prompt);
+    };
+    const result = await flow({ client, locationReader: fakeReader('NO_LOCATION') }).run({
+      directionGuess: 'IN',
     });
+    expect(result).toEqual({ kind: 'location_off', message: LOCATION_OFF });
+    expect(LOCATION_OFF.startsWith('Turn on location on your phone to check in')).toBe(true);
+    expect(prompts).toEqual([]);
+    expect(client.requests).toEqual([]);
+    expect(await queue.waitingCount()).toBe(0);
   });
 
   it('builds the payload fields: ids from the pairing, UUID punchId, phone time in UTC whole seconds, offline 0, no direction', async () => {
@@ -318,7 +325,7 @@ describe('PunchFlow (online path)', () => {
     const reader = {
       async read(): Promise<LocationReadResult> {
         order.push('location');
-        return 'NO_LOCATION';
+        return { distanceMetres: 20, accuracyMetres: 10, mocked: false };
       },
     };
     const client = fakeClient([STORED]);

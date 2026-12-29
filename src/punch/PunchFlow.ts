@@ -9,8 +9,10 @@
  *    the `offline` flag of the one payload this tap signs; see "Why the probe comes first" below.
  * 1. **Location** (R4.2a), only when the shop's Location check was on as the app last received it
  *    (`pairingStore.load().location.locationCheck`, the same rule online and offline, R6.2):
- *    `LocationReader.read(15 s)` → distance, accuracy and the mock flag, or `'NO_LOCATION'`. The
- *    flow continues either way; the server applies the no-location rule (R4.5). Coordinates never
+ *    `LocationReader.read(15 s)` → distance, accuracy and the mock flag, or `'NO_LOCATION'`. With no
+ *    reading the flow stops before the fingerprint with `location_off` (away-alerts L1.2): the
+ *    server refuses "no location" whenever the check is on (L1.1), so nothing is signed or sent,
+ *    and the screen asks the person to turn location on. Coordinates never
  *    reach this module (R9.2).
  * 2. **Biometric** (R4.2b): the canonical punch payload (`SKAT-PUNCH-1`, a fresh UUID v4 `punchId`,
  *    `phoneTime` = the phone clock in UTC whole seconds, `offline` from step 0) is signed by the
@@ -52,6 +54,7 @@ import {
   BIOMETRIC_REQUIRED,
   KEY_INVALIDATED,
   SAVED_OFFLINE,
+  SERVER_MESSAGES,
   canonicalPunchPayload,
   flagSentence,
   formatPhoneTime,
@@ -144,7 +147,15 @@ export type PunchResult =
    * by the sync worker (R6.2–R6.3). `message` is `SAVED_OFFLINE`. `signedOnline` is true in the
    * edge case where the probe said reachable but the send then failed (module comment).
    */
-  | { kind: 'queued'; message: string; punch: QueuedPunch; signedOnline: boolean };
+  | { kind: 'queued'; message: string; punch: QueuedPunch; signedOnline: boolean }
+  /**
+   * The shop checks location and the phone gave none (permission refused, location switched off
+   * or no fix in time): nothing was signed, sent or saved (away-alerts L1.2).
+   */
+  | { kind: 'location_off'; message: string };
+
+/** The card shown for {@link PunchResult} `location_off`; the server's sentence, plus the way out. */
+export const LOCATION_OFF = `${SERVER_MESSAGES.HR_LOCATION_OFF}\nTurn on location and allow Stockkart Team to use it, then try again.`;
 
 const BIOMETRIC_CHECK_CODES: ReadonlySet<BiometricSignerErrorCode> = new Set([
   'BIOMETRIC_FAILED',
@@ -177,6 +188,9 @@ export class PunchFlow {
 
     // Step 1 — location, only when the shop's Location check was on as last received (R4.2a).
     const location = await this.readLocation(pairing);
+    if (location.locationChecked && location.distanceMetres == null) {
+      return { kind: 'location_off', message: LOCATION_OFF };
+    }
 
     // Step 2 — sign; the prompt is the biometric check (R4.2b, R5.3).
     const fields: AppPunchFields = {

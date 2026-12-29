@@ -224,6 +224,14 @@ describe('logout (R9.5, R11.8, R12.10; design "Sequence: log out")', () => {
     expect(p.shell.refresh).toHaveBeenCalledTimes(1);
   });
 
+  it('stops the Away alerts watch and drops unsent crossings (away-alerts L3.1)', async () => {
+    const p = await phone();
+    const presence = { stop: vi.fn(async () => undefined) };
+    await logout({ account: p.account, authStore: p.authStore, presence }, p.shell);
+    expect(presence.stop).toHaveBeenCalledTimes(1);
+    expect(await p.pairingStore.load()).toEqual(PAIRING);
+  });
+
   it('is safe to run twice', async () => {
     const p = await phone();
     await logout({ account: p.account, authStore: p.authStore }, p.shell);

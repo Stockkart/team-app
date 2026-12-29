@@ -40,6 +40,7 @@ describe('server refusal texts', () => {
     expect(SERVER_MESSAGES.HR_LOCATION_UNCLEAR).toBe(
       'Location is not clear, please try again near a window',
     );
+    expect(SERVER_MESSAGES.HR_LOCATION_OFF).toBe('Turn on location on your phone to check in');
     expect(SERVER_MESSAGES.HR_EMPLOYEE_NOT_EMPLOYED).toBe("You are not employed on today's date");
     expect(SERVER_MESSAGES.HR_DAY_HAS_LEAVE).toBe('You are on approved leave today');
     expect(SERVER_MESSAGES.HR_PERIOD_LOCKED).toBe(

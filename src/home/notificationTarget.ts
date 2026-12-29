@@ -41,6 +41,9 @@ const TARGETS: Readonly<Record<string, NotificationTarget>> = {
   PROFILE_CHANGE_REQUESTED: 'APPROVALS',
   JOIN_REQUEST_RECEIVED: 'APPROVALS',
   PAY_QUERY: 'PAYROLL',
+  // Away alerts (away-alerts L5.2): managers see the day, the worker their own attendance
+  PRESENCE_AWAY: 'TEAM_TODAY',
+  PRESENCE_AWAY_SELF: 'ATTENDANCE',
 };
 
 export function notificationTarget(type: string | null | undefined): NotificationTarget | null {

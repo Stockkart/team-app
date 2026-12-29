@@ -150,6 +150,56 @@ export interface AppLocationSettings {
   shopLng?: number | null;
   radiusMetres?: number | null;
   outsideAction?: OutsideAction | null;
+  /**
+   * Away alerts (away-alerts L2.3): present only when the shop has them on and this employee is not
+   * left out; null or absent otherwise (also from older servers). While checked in, the phone
+   * watches the shop circle (`shopLat`/`shopLng`/`radiusMetres`) and reports leaving and coming back.
+   */
+  awayAlerts?: AppAwayAlerts | null;
+}
+
+/** `AppLocationSettings.awayAlerts`. */
+export interface AppAwayAlerts {
+  /** Outside the shop circle this long counts as away (5–120). */
+  awayAfterMinutes: number;
+}
+
+/** What the phone saw: it left the shop circle, or came back into it (away-alerts L3.3). */
+export type PresenceEventKind = 'LEFT' | 'RETURNED';
+
+/**
+ * One geofence event. Like a punch, the phone sends a distance, never coordinates (L6.1).
+ * `eventId` makes a resend harmless.
+ */
+export interface PresenceEvent {
+  /** UUID made on the phone; the server stores each id once. */
+  eventId: string;
+  kind: PresenceEventKind;
+  /** ISO instant from the phone clock when the OS reported the crossing. */
+  phoneTime: string;
+  /** Metres from the shop point, when the OS gave a position with the event. */
+  distanceMetres?: number | null;
+  accuracyMetres?: number | null;
+  /** The position was a mock location. */
+  mock?: boolean | null;
+}
+
+/** `POST /api/v1/hr/attendance-app/presence-events` body: 1–{@link MAX_PRESENCE_EVENTS} events, oldest first. */
+export interface PresenceEventsRequest {
+  events: PresenceEvent[];
+}
+
+/** Most events in one presence request. */
+export const MAX_PRESENCE_EVENTS = 20;
+
+/** `PresenceEventsResponse`. */
+export interface PresenceEventsResponse {
+  /** Newly stored events. */
+  stored: number;
+  /** Ids the server already had. */
+  duplicates: number;
+  /** Events accepted but not kept: not checked in, Away alerts off, or the employee left out. */
+  ignored: number;
 }
 
 /** `PairingBootstrapResponse`: everything the app stores about its pairing (R2.9, R9.3). */

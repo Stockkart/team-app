@@ -78,6 +78,9 @@ export interface TeamDayRow {
   workedMinutes?: number | null;
   breakDeductedMinutes?: number | null;
   lateFromBreak?: boolean | null;
+  /** Away alerts (away-alerts L4.4): stretches outside the shop area that counted; none = absent. */
+  awaySessions?: { from: string; to?: string | null }[] | null;
+  awayMinutes?: number | null;
   punchSessions?: AttendanceSession[] | null;
   missingCheckOut?: boolean | null;
   flags?: PunchFlag[] | null;
