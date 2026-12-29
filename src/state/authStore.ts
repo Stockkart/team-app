@@ -41,6 +41,7 @@
 import type {
   JoinRequestOutcome,
   JoinRequestSelfResponse,
+  TeamSection,
   WorkerEmployee,
   WorkerPairing,
   WorkerShop,
@@ -100,6 +101,11 @@ export interface StoredWorkerState {
   today?: WorkerToday;
   /** The notices not opened yet, ACTIVE only; absent from older servers (team-app-fixes R12.1). */
   unreadNotices?: number;
+  /**
+   * Staff logins with HR rights: the Team section (team-app-manager R1). Permissions, tile keys and
+   * the approvals count only; no Team list is ever stored on the phone (R7.3).
+   */
+  team?: TeamSection;
   serverTime?: string;
 }
 
@@ -468,10 +474,29 @@ export function toStoredState(value: WorkerStateLike): StoredWorkerState {
   if (typeof value.unreadNotices === 'number' && Number.isFinite(value.unreadNotices)) {
     stored.unreadNotices = value.unreadNotices;
   }
+  if (isTeamSection(value.team)) {
+    stored.team = value.team;
+  }
   if (typeof value.serverTime === 'string') {
     stored.serverTime = value.serverTime;
   }
   return stored;
+}
+
+/** A usable Team section: ids and the two lists present, a numeric count (team-app-manager R1). */
+function isTeamSection(value: unknown): value is TeamSection {
+  if (!isObject(value)) {
+    return false;
+  }
+  const counts = value['counts'];
+  return (
+    typeof value['shopId'] === 'string' &&
+    typeof value['shopName'] === 'string' &&
+    Array.isArray(value['permissions']) &&
+    Array.isArray(value['modules']) &&
+    isObject(counts) &&
+    typeof counts['approvals'] === 'number'
+  );
 }
 
 const WORKER_STATES: readonly string[] = ['NO_SHOP', 'PENDING', 'ACTIVE', 'STAFF_NO_EMPLOYEE'];

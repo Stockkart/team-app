@@ -94,6 +94,70 @@ export function isModuleKey(key: string): key is ModuleKey {
   return (MODULE_KEYS as readonly string[]).includes(key);
 }
 
+/**
+ * The Team tiles a staff login may open in the app (team-app-manager R1.2), in server order. Like
+ * {@link ModuleKey}, the server's list is `string[]` and an unknown key is the update tile.
+ */
+export type TeamModuleKey =
+  | 'APPROVALS'
+  | 'TEAM_TODAY'
+  | 'LEAVE_CALENDAR'
+  | 'EMPLOYEES'
+  | 'NOTICES_SEND'
+  | 'PAYROLL'
+  | 'ADVANCES';
+
+/** Every {@link TeamModuleKey}, in the order the server sends them. */
+export const TEAM_MODULE_KEYS: readonly TeamModuleKey[] = [
+  'APPROVALS',
+  'TEAM_TODAY',
+  'LEAVE_CALENDAR',
+  'EMPLOYEES',
+  'NOTICES_SEND',
+  'PAYROLL',
+  'ADVANCES',
+];
+
+/** True when `key` is a {@link TeamModuleKey} this app version knows. */
+export function isTeamModuleKey(key: string): key is TeamModuleKey {
+  return (TEAM_MODULE_KEYS as readonly string[]).includes(key);
+}
+
+/** Backend `HrPermission` names, as the server lists them in {@link TeamSection.permissions}. */
+export type HrPermissionName =
+  | 'VIEW_ATTENDANCE'
+  | 'MARK_ATTENDANCE'
+  | 'APPROVE_LEAVE'
+  | 'VIEW_EMPLOYEES'
+  | 'ADD_EDIT_EMPLOYEES'
+  | 'VIEW_SALARIES'
+  | 'RUN_PAYROLL'
+  | 'RECORD_PAYMENTS'
+  | 'MANAGE_ADVANCES'
+  | 'MANAGE_SETTINGS'
+  | 'SELF_CHECK_IN'
+  | 'SEND_NOTICES';
+
+/** `TeamSection.counts` (R1.3). */
+export interface TeamCounts {
+  /** Requests waiting that this login may decide, capped at 99. */
+  approvals: number;
+}
+
+/**
+ * `WorkerStateResponse.team` (team-app-manager R1): present for a staff login with at least one HR
+ * permission other than SELF_CHECK_IN in its shop, whose plan has HR; null or absent otherwise.
+ */
+export interface TeamSection {
+  shopId: string;
+  shopName: string;
+  /** Effective HR permissions in that shop; unknown names are ignored by the app. */
+  permissions: string[];
+  /** Server-computed Team tiles; keys the app does not know become the update tile. */
+  modules: string[];
+  counts: TeamCounts;
+}
+
 /** `WorkerStateResponse.state`, decided by the server in R6.1 order. */
 export type WorkerState = 'NO_SHOP' | 'PENDING' | 'ACTIVE' | 'STAFF_NO_EMPLOYEE';
 
@@ -257,6 +321,12 @@ export interface WorkerStateResponse {
    * null otherwise, absent from older servers.
    */
   unreadNotices?: number | null;
+  /**
+   * Staff logins with HR rights (team-app-manager R1): the Team section. Comes with ACTIVE (a
+   * manager who is also an employee) or STAFF_NO_EMPLOYEE (an owner with no employee record);
+   * absent from older servers.
+   */
+  team?: TeamSection | null;
   /** ISO instant. */
   serverTime: string;
 }

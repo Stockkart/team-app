@@ -70,9 +70,39 @@ import type {
   WorkerPayslipSummary,
   WorkerProfileResponse,
   WorkerStateResponse,
+  ApproveJoinRequestRequest,
+  AttendanceRequestsPageResponse,
+  DecideAttendanceRequestRequest,
+  JoinRequestDecision,
+  JoinRequestDetail,
+  JoinRequestsPageResponse,
+  PairingCodeResponse,
+  PairingStateResponse,
+  CreateNoticeRequest,
+  NoticeRecipientResponse,
+  NoticeResponse,
+  NoticesPageResponse,
 } from '@stockkart/attendance-protocol';
 
 import type { AccountProfile, StoredAccount } from '../state/authStore';
+import type {
+  TeamDailyRegister,
+  TeamDayRow,
+  TeamEmployee,
+  TeamEmployeesPage,
+  TeamLeaveRequest,
+  TeamLeaveRequestsPage,
+  TeamMarkUnmarkedResult,
+  TeamSaveDayRow,
+  TeamAdvance,
+  TeamLeavePreview,
+  TeamLeaveType,
+  TeamMonthRegister,
+  TeamPayrollRun,
+  TeamRecordAdvance,
+  TeamRecordLeave,
+  TeamUnmarkedDays,
+} from '../team/types';
 import {
   DEFAULT_TIMEOUT_MS,
   NotAuthenticated,
@@ -207,6 +237,43 @@ export interface AccountClientDeps {
 }
 
 /** Routes under the base URL; the full request path is `basePath + route`. */
+/** The web HR routes the Team tiles use (team-app-manager D8), under the same `/api/v1`. */
+export const TEAM_ROUTES = {
+  leaveRequests: '/hr/leave-requests',
+  leaveDecision: (id: string, decision: string) =>
+    `/hr/leave-requests/${encodeURIComponent(id)}/${decision}`,
+  attendanceRequests: '/hr/attendance-requests',
+  attendanceRequestDecision: (id: string, decision: string) =>
+    `/hr/attendance-requests/${encodeURIComponent(id)}/${decision}`,
+  profileChanges: '/hr/profile-changes',
+  profileChangeDecision: (id: string, decision: string) =>
+    `/hr/profile-changes/${encodeURIComponent(id)}/${decision}`,
+  joinRequests: '/hr/join-requests',
+  joinRequest: (id: string) => `/hr/join-requests/${encodeURIComponent(id)}`,
+  joinDecision: (id: string, decision: string) =>
+    `/hr/join-requests/${encodeURIComponent(id)}/${decision}`,
+  daily: '/hr/attendance/daily',
+  days: '/hr/attendance/days',
+  markUnmarkedPresent: '/hr/attendance/mark-unmarked-present',
+  employees: '/hr/employees',
+  employee: (id: string) => `/hr/employees/${encodeURIComponent(id)}`,
+  pairing: (id: string) => `/hr/employees/${encodeURIComponent(id)}/pairing`,
+  pairingCodes: (id: string) => `/hr/employees/${encodeURIComponent(id)}/pairing-codes`,
+  unpair: (id: string) => `/hr/employees/${encodeURIComponent(id)}/pairing/unpair`,
+  requestProfile: (id: string) => `/hr/employees/${encodeURIComponent(id)}/request-profile`,
+  month: '/hr/attendance/month',
+  leaveTypes: '/hr/leave-types',
+  leavePreview: '/hr/leave-requests/preview',
+  notices: '/hr/notices',
+  notice: (id: string) => `/hr/notices/${encodeURIComponent(id)}`,
+  noticeRecipients: '/hr/notices/recipients',
+  noticeWithdraw: (id: string) => `/hr/notices/${encodeURIComponent(id)}/withdraw`,
+  payrollRuns: '/hr/payroll-runs',
+  payrollRun: (id: string) => `/hr/payroll-runs/${encodeURIComponent(id)}`,
+  payrollUnmarked: (id: string) => `/hr/payroll-runs/${encodeURIComponent(id)}/unmarked`,
+  advances: '/hr/advances',
+} as const;
+
 export const ACCOUNT_ROUTES = {
   login: '/auth/login',
   signup: '/auth/signup',
@@ -606,6 +673,221 @@ export class AccountClient {
     const token = await this.requireToken();
     const uri = /^https?:\/\//i.test(photoUrl) ? photoUrl : `${this.origin}${photoUrl}`;
     return { uri, headers: { Authorization: `Bearer ${token}` } };
+  }
+
+  // ---- Team tiles: the web's HR routes, same permission checks (team-app-manager D8) ----
+
+  /** `GET /hr/leave-requests?status=` (APPROVE_LEAVE): PENDING or CANCEL_REQUESTED, oldest first by the server. */
+  teamLeaveRequests(status: 'PENDING' | 'CANCEL_REQUESTED'): Promise<TeamLeaveRequestsPage> {
+    return this.session<TeamLeaveRequestsPage>('GET', TEAM_ROUTES.leaveRequests, {
+      query: `status=${status}&page=0&size=100`,
+    });
+  }
+
+  /** Approve or reject a PENDING leave request, or approve / keep a cancel request (APPROVE_LEAVE). */
+  teamDecideLeave(
+    id: string,
+    decision: 'approve' | 'reject' | 'cancel/approve' | 'cancel/keep',
+    note: string | null,
+  ): Promise<TeamLeaveRequest> {
+    return this.session<TeamLeaveRequest>('POST', TEAM_ROUTES.leaveDecision(id, decision), {
+      body: { note },
+    });
+  }
+
+  /** `GET /hr/attendance-requests?status=PENDING` (MARK_ATTENDANCE). */
+  teamAttendanceRequests(): Promise<AttendanceRequestsPageResponse> {
+    return this.session<AttendanceRequestsPageResponse>('GET', TEAM_ROUTES.attendanceRequests, {
+      query: 'status=PENDING&page=0&size=100',
+    });
+  }
+
+  /** Approve (as asked) or reject an attendance request (MARK_ATTENDANCE). */
+  teamDecideAttendanceRequest(
+    id: string,
+    decision: 'approve' | 'reject',
+    body: DecideAttendanceRequestRequest,
+  ): Promise<AttendanceRequestResponse> {
+    return this.session<AttendanceRequestResponse>(
+      'POST',
+      TEAM_ROUTES.attendanceRequestDecision(id, decision),
+      { body },
+    );
+  }
+
+  /** `GET /hr/profile-changes?status=PENDING` (ADD_EDIT_EMPLOYEES). */
+  teamProfileChanges(): Promise<ProfileChangeRequestResponse[]> {
+    return this.session<ProfileChangeRequestResponse[]>('GET', TEAM_ROUTES.profileChanges, {
+      query: 'status=PENDING',
+    });
+  }
+
+  teamDecideProfileChange(
+    id: string,
+    decision: 'approve' | 'reject',
+    note: string | null,
+  ): Promise<ProfileChangeRequestResponse> {
+    return this.session<ProfileChangeRequestResponse>(
+      'POST',
+      TEAM_ROUTES.profileChangeDecision(id, decision),
+      { body: { note } },
+    );
+  }
+
+  /** `GET /hr/join-requests?status=PENDING` (ADD_EDIT_EMPLOYEES). */
+  teamJoinRequests(): Promise<JoinRequestsPageResponse> {
+    return this.session<JoinRequestsPageResponse>('GET', TEAM_ROUTES.joinRequests, {
+      query: 'status=PENDING&page=0&size=50',
+    });
+  }
+
+  /** One join request with its possible match (R2.3). */
+  teamJoinRequest(id: string): Promise<JoinRequestDetail> {
+    return this.session<JoinRequestDetail>('GET', TEAM_ROUTES.joinRequest(id));
+  }
+
+  teamApproveJoin(id: string, body: ApproveJoinRequestRequest): Promise<JoinRequestDecision> {
+    return this.session<JoinRequestDecision>('POST', TEAM_ROUTES.joinDecision(id, 'approve'), {
+      body,
+    });
+  }
+
+  teamRejectJoin(id: string, reason: string | null): Promise<JoinRequestDecision> {
+    return this.session<JoinRequestDecision>('POST', TEAM_ROUTES.joinDecision(id, 'reject'), {
+      body: { reason },
+    });
+  }
+
+  /** The daily register for `date` (yyyy-MM-dd; today when null) (VIEW_ATTENDANCE). */
+  teamDaily(date: string | null): Promise<TeamDailyRegister> {
+    return this.session<TeamDailyRegister>(
+      'GET',
+      TEAM_ROUTES.daily,
+      date ? { query: `asOf=${encodeURIComponent(date)}` } : {},
+    );
+  }
+
+  /** Marks or corrects days (MARK_ATTENDANCE); the answer is the saved rows. */
+  teamSaveDays(rows: TeamSaveDayRow[]): Promise<TeamDayRow[]> {
+    return this.session<TeamDayRow[]>('PUT', TEAM_ROUTES.days, { body: { rows } });
+  }
+
+  /** Everyone not marked on `date` becomes present (MARK_ATTENDANCE). */
+  teamMarkUnmarkedPresent(
+    date: string,
+    reason: { reason: string; reasonText?: string | null } | null,
+  ): Promise<TeamMarkUnmarkedResult> {
+    return this.session<TeamMarkUnmarkedResult>('POST', TEAM_ROUTES.markUnmarkedPresent, {
+      body: { dates: [date], ...(reason ?? {}) },
+    });
+  }
+
+  /** Employees, 20 a page, by name (VIEW_EMPLOYEES); `q` searches name, code and phone. */
+  teamEmployees(q: string, page: number): Promise<TeamEmployeesPage> {
+    const query = [`page=${page}`, 'size=20', 'status=ACTIVE']
+      .concat(q.trim() ? [`q=${encodeURIComponent(q.trim())}`] : [])
+      .join('&');
+    return this.session<TeamEmployeesPage>('GET', TEAM_ROUTES.employees, { query });
+  }
+
+  teamEmployee(id: string): Promise<TeamEmployee> {
+    return this.session<TeamEmployee>('GET', TEAM_ROUTES.employee(id));
+  }
+
+  teamPairing(employeeId: string): Promise<PairingStateResponse> {
+    return this.session<PairingStateResponse>('GET', TEAM_ROUTES.pairing(employeeId));
+  }
+
+  /** A fresh 15-minute pairing code for the employee's phone (ADD_EDIT_EMPLOYEES). */
+  teamPairingCode(employeeId: string): Promise<PairingCodeResponse> {
+    return this.session<PairingCodeResponse>('POST', TEAM_ROUTES.pairingCodes(employeeId));
+  }
+
+  teamUnpair(employeeId: string): Promise<PairingStateResponse> {
+    return this.session<PairingStateResponse>('POST', TEAM_ROUTES.unpair(employeeId));
+  }
+
+  /** Asks the employee to fill in their details in the app (ADD_EDIT_EMPLOYEES). */
+  teamRequestProfile(employeeId: string): Promise<TeamEmployee> {
+    return this.session<TeamEmployee>('POST', TEAM_ROUTES.requestProfile(employeeId));
+  }
+
+  // ---- Team phase 2: leave calendar, notices, payroll, advances (team-app-manager R9–R12) ----
+
+  /** The month register of a salary month (`YYYY-MM`, named by the month it ends) (VIEW_ATTENDANCE). */
+  teamMonth(period: string): Promise<TeamMonthRegister> {
+    return this.session<TeamMonthRegister>('GET', TEAM_ROUTES.month, {
+      query: `period=${encodeURIComponent(period)}`,
+    });
+  }
+
+  teamLeaveTypes(): Promise<TeamLeaveType[]> {
+    return this.session<TeamLeaveType[]>('GET', TEAM_ROUTES.leaveTypes);
+  }
+
+  /** Working days and the balance for leave about to be recorded (MARK_ATTENDANCE). */
+  teamLeavePreview(body: TeamRecordLeave): Promise<TeamLeavePreview> {
+    const query = [
+      `employeeId=${encodeURIComponent(body.employeeId)}`,
+      `leaveTypeId=${encodeURIComponent(body.leaveTypeId)}`,
+      `from=${body.fromDate}`,
+      `to=${body.toDate}`,
+      ...(body.halfDay ? ['halfDay=true'] : []),
+    ].join('&');
+    return this.session<TeamLeavePreview>('GET', TEAM_ROUTES.leavePreview, { query });
+  }
+
+  /** Leave recorded for someone, approved at once (MARK_ATTENDANCE). */
+  teamRecordLeave(body: TeamRecordLeave): Promise<TeamLeaveRequest> {
+    return this.session<TeamLeaveRequest>('POST', TEAM_ROUTES.leaveRequests, { body });
+  }
+
+  /** The shop's notices, newest first (SEND_NOTICES). */
+  teamNotices(page: number): Promise<NoticesPageResponse> {
+    return this.session<NoticesPageResponse>('GET', TEAM_ROUTES.notices, {
+      query: `page=${page}&size=20`,
+    });
+  }
+
+  /** One notice with who read it (SEND_NOTICES). */
+  teamNotice(id: string): Promise<NoticeResponse> {
+    return this.session<NoticeResponse>('GET', TEAM_ROUTES.notice(id));
+  }
+
+  teamNoticeRecipients(): Promise<NoticeRecipientResponse[]> {
+    return this.session<NoticeRecipientResponse[]>('GET', TEAM_ROUTES.noticeRecipients);
+  }
+
+  teamSendNotice(body: CreateNoticeRequest): Promise<NoticeResponse> {
+    return this.session<NoticeResponse>('POST', TEAM_ROUTES.notices, { body });
+  }
+
+  teamWithdrawNotice(id: string): Promise<NoticeResponse> {
+    return this.session<NoticeResponse>('POST', TEAM_ROUTES.noticeWithdraw(id));
+  }
+
+  /** Every salary month's run, newest first (RUN_PAYROLL or RECORD_PAYMENTS). */
+  teamPayrollRuns(): Promise<TeamPayrollRun[]> {
+    return this.session<TeamPayrollRun[]>('GET', TEAM_ROUTES.payrollRuns);
+  }
+
+  teamPayrollRun(id: string): Promise<TeamPayrollRun> {
+    return this.session<TeamPayrollRun>('GET', TEAM_ROUTES.payrollRun(id));
+  }
+
+  /** Who still has days not marked in a draft month (RUN_PAYROLL). */
+  teamPayrollUnmarked(id: string): Promise<TeamUnmarkedDays> {
+    return this.session<TeamUnmarkedDays>('GET', TEAM_ROUTES.payrollUnmarked(id));
+  }
+
+  /** The shop's newest advances (MANAGE_ADVANCES). */
+  teamAdvances(): Promise<TeamAdvance[]> {
+    return this.session<TeamAdvance[]>('GET', TEAM_ROUTES.advances);
+  }
+
+  /** Records a cash, bank or UPI advance (MANAGE_ADVANCES). */
+  teamRecordAdvance(body: TeamRecordAdvance): Promise<TeamAdvance> {
+    return this.session<TeamAdvance>('POST', TEAM_ROUTES.advances, { body });
   }
 
   // ---- transport ----

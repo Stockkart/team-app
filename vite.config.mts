@@ -26,6 +26,7 @@ const RENDERED = [
   'src/home/**',
   'src/modules/**',
   'src/profile/**',
+  'src/team/**',
 ];
 
 export default defineConfig({

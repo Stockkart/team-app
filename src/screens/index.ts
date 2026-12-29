@@ -29,6 +29,13 @@ export { HistoryModule, type HistoryModuleProps } from '../modules/HistoryModule
 export { LeaveModule, type LeaveModuleProps } from '../modules/LeaveModule';
 export { MarkRequestModule, type MarkRequestModuleProps } from '../modules/MarkRequestModule';
 export { NoticesModule, type NoticesModuleProps } from '../modules/NoticesModule';
+export { ApprovalsModule, type ApprovalsModuleProps } from '../modules/ApprovalsModule';
+export { EmployeesModule, type EmployeesModuleProps } from '../modules/EmployeesModule';
+export { TeamTodayModule, type TeamTodayModuleProps } from '../modules/TeamTodayModule';
+export { AdvancesModule, type AdvancesModuleProps } from '../modules/AdvancesModule';
+export { LeaveCalendarModule, type LeaveCalendarModuleProps } from '../modules/LeaveCalendarModule';
+export { PayrollStatusModule, type PayrollStatusModuleProps } from '../modules/PayrollStatusModule';
+export { SendNoticesModule, type SendNoticesModuleProps } from '../modules/SendNoticesModule';
 export { PayModule, type PayModuleProps } from '../modules/PayModule';
 export { ProfileScreen, type ProfileScreenProps } from '../profile/ProfileScreen';
 export { EditDetailsScreen, type EditDetailsScreenProps } from '../profile/EditDetailsScreen';
@@ -46,3 +53,4 @@ export { HISTORY_FROM_CACHE, HistoryScreen, lastUpdatedLine } from './HistoryScr
 export type { HistoryScreenDeps, HistoryScreenProps } from './HistoryScreen';
 export { REMOVE_PHONE, REMOVE_PHONE_CONFIRM, SettingsScreen } from './SettingsScreen';
 export type { SettingsScreenDeps, SettingsScreenProps } from './SettingsScreen';
+export { StaffProfileScreen, type StaffProfileScreenProps } from '../profile/StaffProfileScreen';

@@ -36,7 +36,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import type { ModuleKey } from '@stockkart/attendance-protocol';
+import type { ModuleKey, TeamModuleKey } from '@stockkart/attendance-protocol';
 
 import type { ShellScreenProps } from '../app/screenProps';
 import {
@@ -51,7 +51,8 @@ import {
 import { t } from '../i18n';
 import { useAvatarSource } from '../join/screenSupport';
 import { useInbox } from '../join/useInbox';
-import { tilesFor, type Tile } from '../modules/registry';
+import { MODULES, tilesFor, type Tile } from '../modules/registry';
+import { teamTilesFor, type TeamTile } from '../modules/teamRegistry';
 import { displayDate, kolkataDate } from '../punch/kolkata';
 import type { AccountProfile, StoredWorkerState } from '../state/authStore';
 import { useTheme } from '../theme';
@@ -64,7 +65,7 @@ export interface WorkerHomeScreenProps extends ShellScreenProps {
   profile: AccountProfile | null;
   /** The server was not reachable: the screen works from `state` and says so. */
   offline: boolean;
-  onOpenModule: (key: ModuleKey) => void;
+  onOpenModule: (key: ModuleKey | TeamModuleKey) => void;
   /** The bell: the Notifications list (team-app-fixes R2.2). */
   onOpenNotifications: () => void;
   /** Phone clock in epoch milliseconds; `Date.now` on the phone. */
@@ -99,7 +100,7 @@ export function WorkerHomeScreen({
   const { tokens } = useTheme();
   const insets = useSafeAreaInsets();
   const name = profile?.name ?? state.employee?.name ?? '';
-  const shopName = state.shop?.shopName ?? '';
+  const shopName = state.shop?.shopName ?? state.team?.shopName ?? '';
   const nowMs = now();
   const todayDate = kolkataDate(new Date(nowMs));
   const greeting = greetingFor(kolkataHour(nowMs), name);
@@ -128,6 +129,39 @@ export function WorkerHomeScreen({
   );
 
   const tiles = tilesFor(state.modules);
+  const teamTiles = state.team ? teamTilesFor(state.team.modules) : [];
+  const approvals = state.team?.counts.approvals ?? 0;
+  // Headings only when both blocks show: a manager who is also an employee (team-app-manager D2).
+  const headings = teamTiles.length > 0 && tiles.length > 0;
+  // Profile (with Log out) is a worker module; a login with Team tiles only gets the same tile,
+  // which opens the staff Profile (team-app-manager).
+  const renderTeamTile = (tile: TeamTile) =>
+    tile.kind === 'module' ? (
+      <ModuleTile
+        key={tile.key}
+        icon={tile.def.icon}
+        label={t(tile.def.label)}
+        size="half"
+        tint={tile.def.tint}
+        badge={
+          tile.key === 'APPROVALS' && approvals > 0
+            ? { count: approvals, label: t('team.approvalsWaiting', { count: approvals }) }
+            : undefined
+        }
+        onPress={() => onOpenModule(tile.key)}
+        testID={`home-team-${tile.key.toLowerCase()}`}
+      />
+    ) : (
+      <ModuleTile
+        key={tile.key}
+        icon="unknown"
+        label={tile.key}
+        size="half"
+        variant="unknown"
+        onPress={() => undefined}
+        testID={`home-team-update-${tile.key.toLowerCase()}`}
+      />
+    );
   const large = tiles.filter((tile) => tile.kind === 'module' && tile.def.size === 'large');
   const half = tiles.filter((tile) => !(tile.kind === 'module' && tile.def.size === 'large'));
   const renderTile = (tile: Tile) =>
@@ -161,6 +195,28 @@ export function WorkerHomeScreen({
         testID={`home-module-update-${tile.key.toLowerCase()}`}
       />
     );
+
+  const teamCells = [
+    ...teamTiles.map((tile) => ({ key: tile.key, element: renderTeamTile(tile) })),
+    ...(teamTiles.length > 0 && !state.modules.includes('PROFILE')
+      ? [
+          {
+            key: 'PROFILE',
+            element: (
+              <ModuleTile
+                key="PROFILE"
+                icon={MODULES.PROFILE.icon}
+                label={t(MODULES.PROFILE.label)}
+                size="half"
+                tint={MODULES.PROFILE.tint}
+                onPress={() => onOpenModule('PROFILE')}
+                testID="home-team-profile"
+              />
+            ),
+          },
+        ]
+      : []),
+  ];
 
   const header = (
     <GradientHeader style={{ paddingTop: insets.top + tokens.space.lg }} testID="home-header">
@@ -224,7 +280,24 @@ export function WorkerHomeScreen({
         </AppText>
       ) : null}
 
+      {teamTiles.length > 0 ? (
+        <View style={{ marginTop: tokens.space.sm }} testID="home-team">
+          {headings ? <SectionHeading text={t('home.teamHeading')} /> : null}
+          {pairs(teamCells).map((row, index) => (
+            <View
+              key={row.map((cell) => cell.key).join('|')}
+              style={{ flexDirection: 'row', gap: tokens.space.sm, marginBottom: tokens.space.sm }}
+              testID={`home-team-row-${index}`}
+            >
+              {row.map((cell) => cell.element)}
+              {row.length === 1 ? <View style={{ flex: 1 }} /> : null}
+            </View>
+          ))}
+        </View>
+      ) : null}
+
       <View style={{ marginTop: tokens.space.sm }} testID="home-grid">
+        {headings ? <SectionHeading text={t('home.meHeading')} /> : null}
         {large.map((tile) => (
           <View key={tile.key} style={{ marginBottom: tokens.space.sm }}>
             {renderTile(tile)}
@@ -246,6 +319,21 @@ export function WorkerHomeScreen({
         ))}
       </View>
     </Screen>
+  );
+}
+
+/** "Team" / "Me" above the two blocks of a manager who is also an employee. */
+function SectionHeading({ text }: { text: string }) {
+  const { tokens } = useTheme();
+  return (
+    <AppText
+      variant="secondary"
+      color="textSecondary"
+      accessibilityRole="header"
+      style={{ marginBottom: tokens.space.sm }}
+    >
+      {text}
+    </AppText>
   );
 }
 

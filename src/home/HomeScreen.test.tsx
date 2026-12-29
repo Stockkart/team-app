@@ -401,3 +401,63 @@ describe('pairs', () => {
     ]);
   });
 });
+
+describe('Team tiles (team-app-manager R1.4, R1.5, R6.4)', () => {
+  const TEAM = {
+    shopId: 's1',
+    shopName: 'Fix Test Store',
+    permissions: ['APPROVE_LEAVE', 'VIEW_ATTENDANCE'],
+    modules: ['APPROVALS', 'TEAM_TODAY', 'DOCUMENTS'],
+    counts: { approvals: 4 },
+  };
+
+  it('an owner with no employee record sees the Team tiles only, the shop from the Team section, and no headings', () => {
+    const { onOpenModule } = renderHome(harness(), {
+      state: { state: 'STAFF_NO_EMPLOYEE', modules: [], team: TEAM },
+    });
+    expect(screen.getByTestId('home-shop').textContent).toBe('Fix Test Store');
+    expect(screen.getByTestId('home-team-approvals')).toBeTruthy();
+    expect(screen.getByTestId('home-team-team_today')).toBeTruthy();
+    expect(screen.getByTestId('home-team-update-documents')).toBeTruthy();
+    expect(screen.queryByText(STRINGS_EN['home.teamHeading'])).toBeNull();
+    expect(screen.queryByTestId('home-module-attendance')).toBeNull();
+    fireEvent.click(screen.getByTestId('home-team-approvals'));
+    expect(onOpenModule).toHaveBeenCalledWith('APPROVALS');
+  });
+
+  it('the Approvals tile carries the waiting count', () => {
+    renderHome(harness(), { state: { state: 'STAFF_NO_EMPLOYEE', modules: [], team: TEAM } });
+    expect(
+      screen.getByLabelText(t('team.approvalsWaiting', { count: 4 }), { exact: false }),
+    ).toBeTruthy();
+  });
+
+  it('a manager who is also an employee sees Team, then Me', () => {
+    renderHome(harness(), { state: { ...ACTIVE, team: TEAM } });
+    const team = screen.getByTestId('home-team');
+    const me = screen.getByTestId('home-grid');
+    expect(team.textContent).toContain(STRINGS_EN['home.teamHeading']);
+    expect(me.textContent).toContain(STRINGS_EN['home.meHeading']);
+    expect(team.compareDocumentPosition(me) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByTestId('home-module-attendance')).toBeTruthy();
+  });
+
+  it('an owner with Team tiles only gets the Profile tile, which opens Profile', () => {
+    const { onOpenModule } = renderHome(harness(), {
+      state: { state: 'STAFF_NO_EMPLOYEE', modules: [], team: TEAM },
+    });
+    fireEvent.click(screen.getByTestId('home-team-profile'));
+    expect(onOpenModule).toHaveBeenCalledWith('PROFILE');
+  });
+
+  it('with the worker Profile tile, no second one in the Team block', () => {
+    renderHome(harness(), { state: { ...ACTIVE, team: TEAM } });
+    expect(screen.queryByTestId('home-team-profile')).toBeNull();
+    expect(screen.getByTestId('home-module-profile')).toBeTruthy();
+  });
+
+  it('a worker sees no Team block', () => {
+    renderHome(harness());
+    expect(screen.queryByTestId('home-team')).toBeNull();
+  });
+});

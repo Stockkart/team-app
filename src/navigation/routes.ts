@@ -49,6 +49,14 @@ export const ROUTES = {
   Notices: 'Notices',
   Pay: 'Pay',
   Profile: 'Profile',
+  // Team tiles for owners and managers (team-app-manager)
+  TeamApprovals: 'TeamApprovals',
+  TeamToday: 'TeamToday',
+  TeamEmployees: 'TeamEmployees',
+  TeamLeaveCalendar: 'TeamLeaveCalendar',
+  TeamNotices: 'TeamNotices',
+  TeamPayroll: 'TeamPayroll',
+  TeamAdvances: 'TeamAdvances',
   EditDetails: 'EditDetails',
   CompleteProfile: 'CompleteProfile',
   Pair: 'Pair',
@@ -119,6 +127,13 @@ export type RootStackParamList = {
   Notices: undefined;
   Pay: undefined;
   Profile: undefined;
+  TeamApprovals: undefined;
+  TeamToday: undefined;
+  TeamEmployees: undefined;
+  TeamLeaveCalendar: undefined;
+  TeamNotices: undefined;
+  TeamPayroll: undefined;
+  TeamAdvances: undefined;
   EditDetails: undefined;
   CompleteProfile: undefined;
   Pair: undefined;

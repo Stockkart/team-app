@@ -37,7 +37,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { ActivityIndicator, BackHandler, StyleSheet, View } from 'react-native';
 
-import type { ModuleKey } from '@stockkart/attendance-protocol';
+import type { ModuleKey, TeamModuleKey } from '@stockkart/attendance-protocol';
 
 import type { AppDeps } from '../app/deps';
 import type { AppRoute } from '../app/AppStateMachine';
@@ -45,24 +45,32 @@ import { useAppState, type ShellActions } from '../app/useAppState';
 import { useConfirmSheet } from '../components';
 import { t } from '../i18n';
 import {
+  AdvancesModule,
+  ApprovalsModule,
   AttendanceModule,
   BlockedScreen,
   CompleteProfileScreen,
   ConsentScreen,
   CreateAccountScreen,
   EditDetailsScreen,
+  EmployeesModule,
   HistoryModule,
   JoinShopScreen,
+  LeaveCalendarModule,
   LeaveModule,
   MarkRequestModule,
   NoticesModule,
   NotificationsScreen,
   PayModule,
+  PayrollStatusModule,
   OfflineScreen,
   PairScreen,
   PhoneAndPhotoScreen,
   ProfileScreen,
+  SendNoticesModule,
   SignInScreen,
+  StaffProfileScreen,
+  TeamTodayModule,
   WaitingScreen,
   WorkerHomeScreen,
 } from '../screens';
@@ -448,6 +456,88 @@ function homeGroup(route: Extract<AppRoute, { name: 'Home' }>, ctx: GroupContext
           </Refocus>
         )}
       </Stack.Screen>
+      <Stack.Screen name={ROUTES.TeamApprovals}>
+        {({ navigation }) => (
+          <Refocus shell={shell}>
+            <ApprovalsModule
+              deps={deps}
+              shell={shell}
+              state={state}
+              onBack={() => navigation.popTo(ROUTES.Home)}
+            />
+          </Refocus>
+        )}
+      </Stack.Screen>
+      <Stack.Screen name={ROUTES.TeamToday}>
+        {({ navigation }) => (
+          <Refocus shell={shell}>
+            <TeamTodayModule
+              deps={deps}
+              shell={shell}
+              state={state}
+              onBack={() => navigation.popTo(ROUTES.Home)}
+            />
+          </Refocus>
+        )}
+      </Stack.Screen>
+      <Stack.Screen name={ROUTES.TeamEmployees}>
+        {({ navigation }) => (
+          <Refocus shell={shell}>
+            <EmployeesModule
+              deps={deps}
+              shell={shell}
+              state={state}
+              onBack={() => navigation.popTo(ROUTES.Home)}
+            />
+          </Refocus>
+        )}
+      </Stack.Screen>
+      <Stack.Screen name={ROUTES.TeamLeaveCalendar}>
+        {({ navigation }) => (
+          <Refocus shell={shell}>
+            <LeaveCalendarModule
+              deps={deps}
+              shell={shell}
+              state={state}
+              onBack={() => navigation.popTo(ROUTES.Home)}
+            />
+          </Refocus>
+        )}
+      </Stack.Screen>
+      <Stack.Screen name={ROUTES.TeamNotices}>
+        {({ navigation }) => (
+          <Refocus shell={shell}>
+            <SendNoticesModule
+              deps={deps}
+              shell={shell}
+              onBack={() => navigation.popTo(ROUTES.Home)}
+            />
+          </Refocus>
+        )}
+      </Stack.Screen>
+      <Stack.Screen name={ROUTES.TeamPayroll}>
+        {({ navigation }) => (
+          <Refocus shell={shell}>
+            <PayrollStatusModule
+              deps={deps}
+              shell={shell}
+              state={state}
+              onBack={() => navigation.popTo(ROUTES.Home)}
+            />
+          </Refocus>
+        )}
+      </Stack.Screen>
+      <Stack.Screen name={ROUTES.TeamAdvances}>
+        {({ navigation }) => (
+          <Refocus shell={shell}>
+            <AdvancesModule
+              deps={deps}
+              shell={shell}
+              onBack={() => navigation.popTo(ROUTES.Home)}
+            />
+          </Refocus>
+        )}
+      </Stack.Screen>
       <Stack.Screen name={ROUTES.Pay}>
         {({ navigation }) => (
           <Refocus shell={shell}>
@@ -458,15 +548,26 @@ function homeGroup(route: Extract<AppRoute, { name: 'Home' }>, ctx: GroupContext
       <Stack.Screen name={ROUTES.Profile}>
         {({ navigation }) => (
           <Refocus shell={shell}>
-            <ProfileScreen
-              deps={deps}
-              shell={shell}
-              state={state}
-              profile={profile}
-              onEditDetails={() => navigation.navigate(ROUTES.EditDetails)}
-              onCompleteProfile={() => navigation.navigate(ROUTES.CompleteProfile)}
-              onBack={() => navigation.popTo(ROUTES.Home)}
-            />
+            {state.modules.includes('PROFILE') ? (
+              <ProfileScreen
+                deps={deps}
+                shell={shell}
+                state={state}
+                profile={profile}
+                onEditDetails={() => navigation.navigate(ROUTES.EditDetails)}
+                onCompleteProfile={() => navigation.navigate(ROUTES.CompleteProfile)}
+                onBack={() => navigation.popTo(ROUTES.Home)}
+              />
+            ) : (
+              // an owner or manager with Team tiles only (team-app-manager)
+              <StaffProfileScreen
+                deps={deps}
+                shell={shell}
+                state={state}
+                profile={profile}
+                onBack={() => navigation.popTo(ROUTES.Home)}
+              />
+            )}
           </Refocus>
         )}
       </Stack.Screen>
@@ -493,8 +594,20 @@ function homeGroup(route: Extract<AppRoute, { name: 'Home' }>, ctx: GroupContext
 
 /** The route each known module key opens (R6.4). */
 const MODULE_ROUTE: Record<
-  ModuleKey,
-  'Attendance' | 'History' | 'Leave' | 'Notices' | 'Pay' | 'Profile'
+  ModuleKey | TeamModuleKey,
+  | 'Attendance'
+  | 'History'
+  | 'Leave'
+  | 'Notices'
+  | 'Pay'
+  | 'Profile'
+  | 'TeamApprovals'
+  | 'TeamToday'
+  | 'TeamEmployees'
+  | 'TeamLeaveCalendar'
+  | 'TeamNotices'
+  | 'TeamPayroll'
+  | 'TeamAdvances'
 > = {
   ATTENDANCE: ROUTES.Attendance,
   HISTORY: ROUTES.History,
@@ -502,6 +615,13 @@ const MODULE_ROUTE: Record<
   NOTICES: ROUTES.Notices,
   PAY: ROUTES.Pay,
   PROFILE: ROUTES.Profile,
+  APPROVALS: ROUTES.TeamApprovals,
+  TEAM_TODAY: ROUTES.TeamToday,
+  EMPLOYEES: ROUTES.TeamEmployees,
+  LEAVE_CALENDAR: ROUTES.TeamLeaveCalendar,
+  NOTICES_SEND: ROUTES.TeamNotices,
+  PAYROLL: ROUTES.TeamPayroll,
+  ADVANCES: ROUTES.TeamAdvances,
 };
 
 /**

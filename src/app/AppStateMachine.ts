@@ -13,7 +13,8 @@
  * | token                      | `state` NO_SHOP     | `Join`                                       |
  * | token                      | `state` PENDING     | `Waiting`                                    |
  * | token                      | `state` ACTIVE      | `Home`                                       |
- * | token                      | `state` STAFF_NO_EMPLOYEE | `Blocked` (R5.6)                       |
+ * | token                      | `state` STAFF_NO_EMPLOYEE with `team` | `Home`, Team tiles only (team-app-manager R1.4) |
+ * | token                      | `state` STAFF_NO_EMPLOYEE, no `team`  | `Blocked` (R5.6)                 |
  *
  * **The phone check comes first** (after "is there a token" and "did the session end"), before the
  * `not_reachable` / `state` switch (DD20). The phone that applies is `state.account.phone` on a
@@ -165,7 +166,10 @@ export function routeFor(state: StoredWorkerState): AppRoute {
     case 'ACTIVE':
       return { name: 'Home', state, offline: false };
     case 'STAFF_NO_EMPLOYEE':
-      return { name: 'Blocked', kind: 'staff_no_employee', state };
+      // An owner or manager with HR rights works from the Team tiles (team-app-manager R1.4).
+      return state.team
+        ? { name: 'Home', state, offline: false }
+        : { name: 'Blocked', kind: 'staff_no_employee', state };
   }
 }
 
