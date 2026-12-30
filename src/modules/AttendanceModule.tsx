@@ -164,6 +164,8 @@ export function AttendanceModule({
             punchFlow: deps.punchFlow,
             sync: deps.sync,
             signer: deps.signer,
+            // Away alerts (away-alerts L3): the disclosure card and the geofence while checked in.
+            presence: deps.presence,
           }}
           enabled={paired}
           onHaveCode={onHaveCode}
