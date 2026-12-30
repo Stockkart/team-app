@@ -137,6 +137,47 @@ describe('statusLineFor (R7.11, team-app-fixes R13.1)', () => {
   });
 });
 
+// employee-shifts S6.3, S6.7: a night shift's day is the server's work date, not the phone's date
+describe('statusLineFor and todayWorkedOf on a night shift', () => {
+  /** Checked in 22:05 on 2 Apr; the server's work date at 02:00 on 3 Apr is still the 2nd. */
+  const NIGHT: AppStatusResponse = {
+    ...ME,
+    today: '2025-04-02',
+    nextDirection: 'OUT',
+    todayIn: '22:05',
+    todaySessions: [{ in: '22:05', out: null }],
+    nextMorningBefore: '14:00',
+  };
+  const at = (time: string) => Date.parse(`2025-04-03T${time}:00+05:30`);
+
+  it('shows the work date\u2019s line on the next morning until the cutoff', () => {
+    expect(statusLineFor(NIGHT, NO_QUEUE, at('02:00'))).toBe('In since 22:05');
+    expect(statusLineFor(NIGHT, NO_QUEUE, at('14:00'))).toBe('Not checked in yet');
+    // an older server: no cutoff, the phone's date decides as before
+    expect(statusLineFor({ ...NIGHT, nextMorningBefore: undefined }, NO_QUEUE, at('02:00'))).toBe(
+      'Not checked in yet',
+    );
+  });
+
+  it('counts a check-out on the next morning: the server\u2019s minutes, else across midnight', () => {
+    const done: AppStatusResponse = {
+      ...NIGHT,
+      nextDirection: 'IN',
+      todayOut: '06:10',
+      todaySessions: [{ in: '22:05', out: '06:10' }],
+      todayWorkedMinutes: 485,
+    };
+    expect(statusLineFor(done, NO_QUEUE, at('06:15'))).toBe(
+      'Out since 06:10 \u00b7 worked 8 h 05 m',
+    );
+    expect(todayWorkedOf({ ...done, todayWorkedMinutes: undefined })).toBe(485);
+    // without a cutoff (an older server) an out earlier than the in is not counted, as before
+    expect(
+      todayWorkedOf({ ...done, todayWorkedMinutes: undefined, nextMorningBefore: undefined }),
+    ).toBeNull();
+  });
+});
+
 describe('todaySessionsOf and todayWorkedOf (team-app-fixes R13.7)', () => {
   it('reads the server\u2019s sessions, every one of them, oldest first', () => {
     expect(todaySessionsOf(null)).toEqual([]);

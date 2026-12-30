@@ -288,6 +288,17 @@ export interface WorkerToday {
   workedMinutes?: number | null;
 }
 
+/**
+ * `WorkerStateResponse.nightDays`: a day whose hours cross midnight (employee-shifts S6.3). A time
+ * before `nextMorningBefore` (`HH:mm`), or earlier than the one before it, is on the next morning;
+ * until then on the next calendar date the work date is still `date`.
+ */
+export interface WorkerNightDay {
+  /** yyyy-MM-dd. */
+  date: string;
+  nextMorningBefore: string;
+}
+
 /** `WorkerStateResponse.notifications`: the banner stack (R10.1). */
 export interface WorkerNotificationsSummary {
   unread: number;
@@ -329,6 +340,12 @@ export interface WorkerStateResponse {
    * absent from older servers.
    */
   team?: TeamSection | null;
+  /**
+   * ACTIVE only: the days from today back to 7 days (the attendance-request window) whose hours
+   * cross midnight, newest first (employee-shifts S6.3). Absent when no day does, and from older
+   * servers: then every day's times are on the day itself.
+   */
+  nightDays?: WorkerNightDay[] | null;
   /** ISO instant. */
   serverTime: string;
 }

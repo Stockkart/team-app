@@ -358,6 +358,9 @@ export const STRINGS_EN = {
   'markRequest.checkIn': 'Check-in time (like 09:30)',
   'markRequest.checkOut': 'Check-out time (like 18:30)',
   'markRequest.timesHelper': 'Fill in one or both',
+  'markRequest.nightHelper':
+    'Fill in one or both. Night shift: a time before {time}, or a check-out earlier than the check-in, is the next morning',
+  'markRequest.outNextMorning': 'Check-out on the next morning, {date}',
   'markRequest.reasonTitle': 'Why could you not check in?',
   'markRequest.reasonNoInternet': 'No internet',
   'markRequest.reasonPhone': 'Phone not working',

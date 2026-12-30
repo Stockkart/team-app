@@ -13,7 +13,7 @@
  * - `locationChipFor(settings, lastCheck)` and `biometricChipFor(availability)` — the two
  *   read-only chips (R7.12): text, tone and icon.
  */
-import { sessionsWorkedMinutes, waitingToSendLine } from '@stockkart/attendance-protocol';
+import { waitingToSendLine } from '@stockkart/attendance-protocol';
 import type {
   AppLocationSettings,
   AttendanceSession,
@@ -23,17 +23,19 @@ import type {
 
 import type { IconName } from '../components/Icon';
 import type { ChipTone } from '../components/Chip';
-import { KOLKATA_OFFSET_MS, kolkataDate } from '../history/kolkataDates';
+import { KOLKATA_OFFSET_MS } from '../history/kolkataDates';
 import { t } from '../i18n';
 import type { QueueState } from '../queue/SyncWorker';
 import type { SignerCapability } from '../signer/BiometricSigner';
 import type { PunchResult } from './PunchFlow';
+import { isCurrentWorkDay, workedMinutesOf } from './workDay';
 
 /** The slice of the `/me` answer the status line and the Today card read. */
 export type TodayStatus = Pick<
   AppStatusResponse,
   'today' | 'todayIn' | 'todayOut' | 'nextDirection' | 'todaySessions' | 'todayWorkedMinutes'
->;
+> &
+  Partial<Pick<AppStatusResponse, 'nextMorningBefore'>>;
 
 /** What `punchTone` answers; the button maps it to `success` / `danger` / `bgMuted`. */
 export type PunchTone = 'success' | 'danger' | 'muted';
@@ -113,19 +115,22 @@ export function todaySessionsOf(status: TodayStatus | null | undefined): Attenda
 
 /**
  * Today's worked minutes (R13.3): the server's `todayWorkedMinutes` (complete sessions, break rule
- * applied); without it, Σ (out − in) over the complete sessions. `null` = no complete session.
+ * applied, across midnight for a night shift); without it, Σ (out − in) over the complete
+ * sessions, a check-out on a night shift's next morning read with the server's
+ * `nextMorningBefore` (employee-shifts S6.3). `null` = no complete session.
  */
 export function todayWorkedOf(status: TodayStatus | null | undefined): number | null {
   if (status?.todayWorkedMinutes != null) {
     return Math.max(0, status.todayWorkedMinutes);
   }
-  return sessionsWorkedMinutes(todaySessionsOf(status));
+  return workedMinutesOf(todaySessionsOf(status), status?.nextMorningBefore);
 }
 
 /**
  * The status line (R7.11), exactly one of: "N punches waiting to be sent" while punches wait
  * (HR-module R6.16 text); "Not checked in yet" without a session today (or with a `/me` answer for
- * another day, R6.7); then by the server's `nextDirection`: OUT (checked in) → "In since 13:48",
+ * a day that is no longer the work day, R6.7: the server's `today` counts while it is the phone's
+ * date, or the next morning of a night shift before `nextMorningBefore`, employee-shifts S6.7); then by the server's `nextDirection`: OUT (checked in) → "In since 13:48",
  * the newest session's check-in; IN after a check-out → "Out since 13:01 · worked 3 h 59 m", the
  * last check-out and the day's worked time so far (R13.1: the next punch is a check-in again).
  */
@@ -138,7 +143,7 @@ export function statusLineFor(
   if (waiting !== null) {
     return waiting;
   }
-  if (!status || status.today !== kolkataDate(nowMs)) {
+  if (!status || !isCurrentWorkDay(status.today, status.nextMorningBefore, nowMs)) {
     return t('punch.notCheckedInYet');
   }
   const sessions = todaySessionsOf(status);

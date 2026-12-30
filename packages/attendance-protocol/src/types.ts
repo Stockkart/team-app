@@ -263,6 +263,12 @@ export interface AppStatusResponse {
   todayWorkedMinutes?: number | null;
   location: AppLocationSettings;
   consent: AppConsentState;
+  /**
+   * The hours of `today` cross midnight (employee-shifts S6.3): until this time (`HH:mm`) on the
+   * next calendar date the work date is still `today`, and a time of the day before it is on the
+   * next morning. Null or absent (older servers) = same-day hours.
+   */
+  nextMorningBefore?: string | null;
 }
 
 /**

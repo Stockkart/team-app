@@ -23,6 +23,7 @@ import {
   type AttendanceRequestReason,
   type AttendanceRequestResponse,
   type AttendanceRequestStatus,
+  type WorkerNightDay,
 } from '@stockkart/attendance-protocol';
 
 import { accountErrorText } from '../account/session';
@@ -43,10 +44,16 @@ import {
 import { addDays, kolkataDate } from '../history/kolkataDates';
 import { t, type StringId } from '../i18n';
 import { displayDate } from '../punch/kolkata';
+import { nightCutoffOf, workDayMinutes } from '../punch/workDay';
 import { useTheme } from '../theme';
 
 export interface MarkRequestModuleProps extends ShellScreenProps {
   onBack: () => void;
+  /**
+   * The worker state's days whose hours cross midnight (employee-shifts S6.3); absent from older
+   * servers and for same-day hours.
+   */
+  nightDays?: readonly WorkerNightDay[] | null;
   /** Phone clock in epoch milliseconds; `Date.now` on the phone. */
   now?: () => number;
 }
@@ -119,7 +126,13 @@ export function dayButtonText(day: string, today: string): string {
   return `${weekday} ${rest.split(' ')[0]}`;
 }
 
-export function MarkRequestModule({ deps, shell, onBack, now = Date.now }: MarkRequestModuleProps) {
+export function MarkRequestModule({
+  deps,
+  shell,
+  onBack,
+  nightDays,
+  now = Date.now,
+}: MarkRequestModuleProps) {
   const [view, setView] = useState<'list' | 'ask'>('list');
   const [notice, setNotice] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
@@ -130,6 +143,7 @@ export function MarkRequestModule({ deps, shell, onBack, now = Date.now }: MarkR
         deps={deps}
         shell={shell}
         now={now}
+        nightDays={nightDays}
         onBack={() => setView('list')}
         onSent={() => {
           setNotice(t('markRequest.sent'));
@@ -153,6 +167,33 @@ export function MarkRequestModule({ deps, shell, onBack, now = Date.now }: MarkR
       reloadKey={reloadKey}
     />
   );
+}
+
+/**
+ * The check-out is not after the check-in (employee-shifts S6.5): with a night day's `cutoff` the
+ * times are read as the server reads them, so 22:00 → 06:00 is fine; without one, as before. Blank
+ * times are never "before".
+ */
+export function outBeforeIn(inTime: string, outTime: string, cutoff: string | null): boolean {
+  if (!inTime || !outTime) {
+    return false;
+  }
+  const [a, b] = workDayMinutes([inTime, outTime], cutoff);
+  return a !== null && b !== null && b <= a;
+}
+
+/** The typed check-out is on the next morning of a night day (the form says so). */
+export function checkOutIsNextMorning(
+  checkIn: string,
+  checkOut: string,
+  cutoff: string | null,
+): boolean {
+  const outTime = normaliseTime(checkOut);
+  if (!cutoff || !outTime) {
+    return false;
+  }
+  const [, b] = workDayMinutes([normaliseTime(checkIn) || null, outTime], cutoff);
+  return b !== null && b >= 24 * 60;
 }
 
 // ---- the list -----------------------------------------------------------------------------------
@@ -303,11 +344,12 @@ function ListView({ deps, shell, onBack, onAsk, notice, setNotice, reloadKey }: 
 
 interface AskViewProps extends ShellScreenProps {
   now: () => number;
+  nightDays?: readonly WorkerNightDay[] | null;
   onBack: () => void;
   onSent: () => void;
 }
 
-function AskView({ deps, shell, now, onBack, onSent }: AskViewProps) {
+function AskView({ deps, shell, now, nightDays, onBack, onSent }: AskViewProps) {
   const { tokens } = useTheme();
   const today = useMemo(() => kolkataDate(now()), [now]);
   const days = useMemo(() => requestDays(today), [today]);
@@ -327,6 +369,10 @@ function AskView({ deps, shell, now, onBack, onSent }: AskViewProps) {
     },
     [],
   );
+  // employee-shifts S6.3, S6.5: on a day whose hours cross midnight, a check-out earlier than the
+  // check-in is the next morning, read as the server reads it
+  const cutoff = nightCutoffOf(nightDays, day);
+  const outNextMorning = checkOutIsNextMorning(checkIn, checkOut, cutoff);
 
   const send = useCallback(async () => {
     if (busy) {
@@ -343,7 +389,7 @@ function AskView({ deps, shell, now, onBack, onSent }: AskViewProps) {
       setMessage(t('markRequest.needTime'));
       return;
     }
-    if (inTime && outTime && outTime <= inTime) {
+    if (outBeforeIn(inTime, outTime, cutoff)) {
       setMessage(t('markRequest.outBeforeIn'));
       return;
     }
@@ -375,7 +421,7 @@ function AskView({ deps, shell, now, onBack, onSent }: AskViewProps) {
         setBusy(false);
       }
     }
-  }, [busy, checkIn, checkOut, day, deps.account, note, onSent, reason, shell]);
+  }, [busy, checkIn, checkOut, cutoff, day, deps.account, note, onSent, reason, shell]);
 
   const gap = { marginBottom: tokens.space.md };
   return (
@@ -443,7 +489,13 @@ function AskView({ deps, shell, now, onBack, onSent }: AskViewProps) {
           setOutError(null);
         }}
         error={outError ?? undefined}
-        helper={t('markRequest.timesHelper')}
+        helper={
+          outNextMorning
+            ? t('markRequest.outNextMorning', { date: displayDate(addDays(day, 1)) })
+            : cutoff
+            ? t('markRequest.nightHelper', { time: cutoff })
+            : t('markRequest.timesHelper')
+        }
         keyboardType="numbers-and-punctuation"
         maxLength={5}
         editable={!busy}

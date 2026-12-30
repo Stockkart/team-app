@@ -18,8 +18,9 @@
  *
  * Offline (R6.7): the navigator mounts this screen from the last state stored on the phone with
  * `offline` set; the screen says so in one line and otherwise works the same. The status line is
- * only trusted for the day the server computed it: on a later day without network it reads "Not
- * checked in" rather than yesterday's times.
+ * only trusted while the day the server computed it is still the work day: on a later day without
+ * network it reads "Not checked in" rather than yesterday's times, but a night shift's day stays
+ * until its morning cutoff (`nightDays`, employee-shifts S6.7).
  *
  * The band's bell (team-app-fixes R2) opens the Notifications list and carries a red badge with
  * the unread count (`useInbox`); the Notices tile carries the unread notices
@@ -54,6 +55,7 @@ import { useInbox } from '../join/useInbox';
 import { MODULES, tilesFor, type Tile } from '../modules/registry';
 import { teamTilesFor, type TeamTile } from '../modules/teamRegistry';
 import { displayDate, kolkataDate } from '../punch/kolkata';
+import { isCurrentWorkDay, nightCutoffOf } from '../punch/workDay';
 import type { AccountProfile, StoredWorkerState } from '../state/authStore';
 import { useTheme } from '../theme';
 import type { AppDeps } from '../app/deps';
@@ -83,12 +85,28 @@ export const HOME_AVATAR_SIZE = 56;
 const BELL_SIZE = 24;
 
 /**
- * The Attendance tile's line for the phone's `today`: the server's times when they are for this
- * day, "Not checked in" otherwise (a stored state read on a later day, R6.7). Pure.
+ * The server's `today` is still the work day at `nowMs` (R6.7): its date is the phone's date, or,
+ * for a night shift, the phone is on the next morning before the day's cutoff from `nightDays`
+ * (employee-shifts S6.7: at 02:00 after a 22:00 check-in the day is still the 30th). Pure.
  */
-export function todayLine(state: Pick<StoredWorkerState, 'today'>, todayDate: string): string {
-  const today = state.today;
-  return statusLine(today && today.date === todayDate ? today : null);
+export function isTodayCurrent(
+  state: Pick<StoredWorkerState, 'today' | 'nightDays'>,
+  nowMs: number,
+): boolean {
+  const date = state.today?.date;
+  return isCurrentWorkDay(date, nightCutoffOf(state.nightDays, date), nowMs);
+}
+
+/**
+ * The Attendance tile's line at `nowMs`: the server's times while its `today` is still the work
+ * day ({@link isTodayCurrent}), "Not checked in" otherwise (a stored state read on a later day,
+ * R6.7). Pure.
+ */
+export function todayLine(
+  state: Pick<StoredWorkerState, 'today' | 'nightDays'>,
+  nowMs: number,
+): string {
+  return statusLine(isTodayCurrent(state, nowMs) ? state.today : null);
 }
 
 export function WorkerHomeScreen({
@@ -113,7 +131,7 @@ export function WorkerHomeScreen({
 
   // Away alerts (away-alerts L3.1): start or stop the shop geofence from the state's today, and
   // send any crossings the phone saved; a no-op without a pairing or without Away alerts.
-  const checkedIn = state.today?.date === todayDate && state.today?.nextDirection === 'OUT';
+  const checkedIn = isTodayCurrent(state, nowMs) && state.today?.nextDirection === 'OUT';
   useEffect(() => {
     // test harnesses build partial deps; the phone always has both
     const presence: AppDepsPresence | undefined = deps.presence;
@@ -191,7 +209,7 @@ export function WorkerHomeScreen({
         key={tile.key}
         icon={tile.def.icon}
         label={t(tile.def.label)}
-        statusLine={tile.key === 'ATTENDANCE' ? todayLine(state, todayDate) : undefined}
+        statusLine={tile.key === 'ATTENDANCE' ? todayLine(state, nowMs) : undefined}
         size={tile.def.size}
         tint={tile.def.tint}
         badge={

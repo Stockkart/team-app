@@ -46,6 +46,7 @@ import type {
   WorkerPairing,
   WorkerShop,
   WorkerState,
+  WorkerNightDay,
   WorkerStateResponse,
   WorkerToday,
 } from '@stockkart/attendance-protocol';
@@ -99,6 +100,11 @@ export interface StoredWorkerState {
   pairing?: WorkerPairing;
   /** Today's times for the Attendance tile line (R6.5). */
   today?: WorkerToday;
+  /**
+   * The request days whose hours cross midnight (employee-shifts S6.3): the work date of a night
+   * shift and a correction's next morning. Absent from older servers and for same-day hours.
+   */
+  nightDays?: WorkerNightDay[];
   /** The notices not opened yet, ACTIVE only; absent from older servers (team-app-fixes R12.1). */
   unreadNotices?: number;
   /**
@@ -470,6 +476,9 @@ export function toStoredState(value: WorkerStateLike): StoredWorkerState {
   }
   if (value.today != null) {
     stored.today = value.today;
+  }
+  if (Array.isArray(value.nightDays) && value.nightDays.length > 0) {
+    stored.nightDays = value.nightDays;
   }
   if (typeof value.unreadNotices === 'number' && Number.isFinite(value.unreadNotices)) {
     stored.unreadNotices = value.unreadNotices;

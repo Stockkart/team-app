@@ -136,6 +136,7 @@ export type {
   WorkerAccountRole,
   WorkerEmployee,
   WorkerJoinStatus,
+  WorkerNightDay,
   WorkerNotificationsResponse,
   WorkerNotificationsSummary,
   WorkerPairing,
