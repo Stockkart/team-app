@@ -445,7 +445,12 @@ function homeGroup(route: Extract<AppRoute, { name: 'Home' }>, ctx: GroupContext
       <Stack.Screen name={ROUTES.MarkRequest}>
         {({ navigation }) => (
           <Refocus shell={shell}>
-            <MarkRequestModule deps={deps} shell={shell} onBack={() => navigation.goBack()} />
+            <MarkRequestModule
+              deps={deps}
+              shell={shell}
+              nightDays={state.nightDays}
+              onBack={() => navigation.goBack()}
+            />
           </Refocus>
         )}
       </Stack.Screen>

@@ -7,7 +7,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { AttendanceRequestResponse } from '@stockkart/attendance-protocol';
+import type { AttendanceRequestResponse, WorkerNightDay } from '@stockkart/attendance-protocol';
 
 import { renderThemed } from '../../test-support/render';
 import { ServerRefusal } from '../api/transport';
@@ -15,9 +15,11 @@ import type { AppDeps } from '../app/deps';
 import type { ShellActions } from '../app/useAppState';
 import { t } from '../i18n';
 import {
+  checkOutIsNextMorning,
   dayButtonText,
   MarkRequestModule,
   normaliseTime,
+  outBeforeIn,
   requestDays,
   timesText,
 } from './MarkRequestModule';
@@ -49,7 +51,13 @@ const APPROVED: AttendanceRequestResponse = {
   decisionNote: 'Fixed the time',
 };
 
-function harness(options: { send?: AttendanceRequestResponse | Error; confirm?: boolean } = {}) {
+function harness(
+  options: {
+    send?: AttendanceRequestResponse | Error;
+    confirm?: boolean;
+    nightDays?: WorkerNightDay[];
+  } = {},
+) {
   const account = {
     attendanceRequests: vi.fn(async () => [WAITING, APPROVED]),
     askAttendance: vi.fn(async () => {
@@ -71,6 +79,7 @@ function harness(options: { send?: AttendanceRequestResponse | Error; confirm?: 
       deps={{ account } as unknown as AppDeps}
       shell={shell}
       onBack={vi.fn()}
+      nightDays={options.nightDays}
       now={() => NOW}
     />,
   );
@@ -200,6 +209,48 @@ describe('MarkRequestModule', () => {
       }),
     );
     expect(await screen.findByText(t('markRequest.sent'))).toBeTruthy();
+  });
+
+  // employee-shifts S6.3, S6.5: on a night shift's day a check-out earlier than the check-in is
+  // the next morning; other days keep the same-day rule
+  it('accepts a night correction with a check-out on the next morning and says so', async () => {
+    const h = harness({ nightDays: [{ date: '2026-12-09', nextMorningBefore: '14:00' }] });
+    fireEvent.click(await screen.findByTestId('mark-new'));
+    type('ask-mark-in', '22:00');
+    type('ask-mark-out', '06:00');
+    fireEvent.click(screen.getByTestId('ask-mark-reason-FORGOT'));
+    // today (the 10th) has same-day hours: refused as before
+    expect(screen.getByText(t('markRequest.timesHelper'))).toBeTruthy();
+    fireEvent.click(screen.getByTestId('mark-send'));
+    expect(await screen.findByText(t('markRequest.outBeforeIn'))).toBeTruthy();
+    expect(h.account.askAttendance).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByTestId('ask-mark-day-2026-12-09'));
+    expect(
+      screen.getByText(t('markRequest.outNextMorning', { date: 'Thu, 10 Dec 2026' })),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByTestId('mark-send'));
+    await waitFor(() =>
+      expect(h.account.askAttendance).toHaveBeenCalledWith({
+        date: '2026-12-09',
+        checkIn: '22:00',
+        checkOut: '06:00',
+        reason: 'FORGOT',
+        note: '',
+      }),
+    );
+  });
+
+  it('reads a night day\u2019s times like the server', () => {
+    expect(outBeforeIn('22:00', '06:00', null)).toBe(true);
+    expect(outBeforeIn('22:00', '06:00', '14:00')).toBe(false);
+    expect(outBeforeIn('22:00', '22:00', '14:00')).toBe(true);
+    expect(outBeforeIn('06:00', '05:00', '14:00')).toBe(true);
+    expect(outBeforeIn('', '06:00', '14:00')).toBe(false);
+    expect(checkOutIsNextMorning('22:00', '6:00', '14:00')).toBe(true);
+    expect(checkOutIsNextMorning('22:00', '23:30', '14:00')).toBe(false);
+    expect(checkOutIsNextMorning('', '06:00', '14:00')).toBe(true);
+    expect(checkOutIsNextMorning('22:00', '06:00', null)).toBe(false);
   });
 
   it("shows the server's refusal word for word", async () => {

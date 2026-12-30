@@ -229,7 +229,7 @@ describe('WorkerHomeScreen (R6.4–R6.7)', () => {
     expect(
       todayLine(
         { today: { date: '2025-05-12', in: '09:12', out: '18:05', nextDirection: 'IN' } },
-        '2025-05-12',
+        NOW,
       ),
     ).toBe('Checked in 09:12 · out 18:05');
     // Checked in again after a check-out: the open session, as on the check-in screen.
@@ -247,17 +247,35 @@ describe('WorkerHomeScreen (R6.4–R6.7)', () => {
             ],
           },
         },
-        '2025-05-12',
+        NOW,
       ),
     ).toBe('In since 13:48');
-    expect(todayLine({ today: undefined }, '2025-05-12')).toBe(STRINGS_EN['home.notCheckedIn']);
+    expect(todayLine({ today: undefined }, NOW)).toBe(STRINGS_EN['home.notCheckedIn']);
     // Stored yesterday, opened today without network: yesterday's times are not today's.
     expect(
       todayLine(
         { today: { date: '2025-05-11', in: '09:12', out: null, nextDirection: 'OUT' } },
-        '2025-05-12',
+        NOW,
       ),
     ).toBe(STRINGS_EN['home.notCheckedIn']);
+  });
+
+  // employee-shifts S6.7: a night shift's day is still today on the next morning, until its cutoff
+  it('the status line keeps a night shift on its work date until the morning cutoff', () => {
+    const night = {
+      today: { date: '2025-05-11', in: '22:05', out: null, nextDirection: 'OUT' as const },
+      nightDays: [{ date: '2025-05-11', nextMorningBefore: '14:00' }],
+    };
+    const at = (time: string) => Date.parse(`2025-05-12T${time}:00+05:30`);
+    expect(todayLine(night, at('02:00'))).toBe('Checked in 22:05');
+    expect(todayLine(night, at('13:59'))).toBe('Checked in 22:05');
+    expect(todayLine(night, at('14:00'))).toBe(STRINGS_EN['home.notCheckedIn']);
+    // an older server sends no nightDays: the phone's date decides, as before
+    expect(todayLine({ today: night.today }, at('02:00'))).toBe(STRINGS_EN['home.notCheckedIn']);
+    // a cutoff only reaches one morning
+    expect(todayLine(night, Date.parse('2025-05-13T02:00:00+05:30'))).toBe(
+      STRINGS_EN['home.notCheckedIn'],
+    );
   });
 
   it('offline: works from the stored state and says the server was not reached', () => {

@@ -85,6 +85,18 @@ describe('worker wire types', () => {
     expect(state.team?.counts.approvals).toBe(4);
   });
 
+  it('an ACTIVE night worker carries the request days whose hours cross midnight (employee-shifts S6.3)', () => {
+    const state: WorkerStateResponse = {
+      state: 'ACTIVE',
+      account: { userId: 'u1', name: 'Priya', email: 'p@x.in', role: 'WORKER' },
+      modules: ['ATTENDANCE'],
+      notifications: { unread: 0, top: [] },
+      nightDays: [{ date: '2026-12-30', nextMorningBefore: '14:00' }],
+      serverTime: '2026-12-30T20:30:00Z',
+    };
+    expect(state.nightDays?.[0]).toEqual({ date: '2026-12-30', nextMorningBefore: '14:00' });
+  });
+
   it('a PENDING state carries the one open request as {id, shopName, status, requestedAt} (R3.10)', () => {
     const request: JoinRequestSelfResponse = {
       id: 'r1',

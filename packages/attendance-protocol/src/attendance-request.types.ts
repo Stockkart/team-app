@@ -46,6 +46,12 @@ export interface AttendanceRequestResponse {
   decisionNote?: string | null;
   decidedAt?: string | null;
   createdAt?: string | null;
+  /**
+   * The person's hours on `date` cross midnight (employee-shifts S6.3): a time before this
+   * (`HH:mm`), or earlier than the one before it, is on the next morning. Null or absent (older
+   * servers) = same-day hours.
+   */
+  nextMorningBefore?: string | null;
 }
 
 /** `POST /hr/worker/attendance-requests` body. At least one time. */
