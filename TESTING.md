@@ -4,7 +4,7 @@ Spec task 16.3 (`.kiro/specs/HR-module`, design "Testing Strategy" → device te
 
 Every text in **Expect** is quoted from the code (`packages/attendance-protocol/src/messages.ts` and `worker-messages.ts` in this repository, the app's `src/i18n/strings.en.ts`, the screens in `src/screens`, the web's `inventory-platform/core/hr/src/model/labels.ts` and the inbox components in `inventory-platform/core/hr/src/ui`, the backend `ErrorCode` table and `WorkerNotificationTexts.java`). A different wording is a failure, not a nit.
 
-**Where the HR-module screens went.** Sections 3–5 are the HR-module checklist, unchanged in substance, run inside the new shell: the punch screen is the **Attendance** tile on Home (section 6, W15 onward), **History** is the History tile, and what used to be **Settings** is **Profile** (Remove this phone, the app version as "Version x.y.z" at the bottom). Where a step below says "Settings → Remove this phone", read "Profile → Remove this phone"; where it says "Settings → App version", read "Profile → Version". Where a step expects "the pairing screen" with a banner (steps 10, 18, 19), the new shell shows the Attendance module's **Not enabled** card ("Enable biometric check-in." / **I have a code**) with the banner text as an amber card above it, and the worker stays signed in (worker-app R7.8); the next pairing starts from **I have a code**. After an uninstall (step 11) the app opens on **Sign in**: sign in as the same worker, then **I have a code**. A phone with no account cannot reach the pairing screen at all (worker-app R1.1).
+**Where the HR-module screens went.** Sections 3–5 are the HR-module checklist, unchanged in substance, run inside the new shell: the punch screen is the **Attendance** tile on Home (section 6, W15 onward), **History** is the **Timesheet** tile, and what used to be **Settings** is **Profile** (Remove this phone, the app version as "Version x.y.z" at the bottom). Where a step below says "Settings → Remove this phone", read "Profile → Remove this phone"; where it says "Settings → App version", read "Profile → Version". Where a step expects "the pairing screen" with a banner (steps 10, 18, 19), the new shell shows the Attendance module's **Not enabled** card ("Enable biometric check-in." / **I have a code**) with the banner text as an amber card above it, and the worker stays signed in (worker-app R7.8); the next pairing starts from **I have a code**. After an uninstall (step 11) the app opens on **Sign in**: sign in as the same worker, then **I have a code**. A phone with no account cannot reach the pairing screen at all (worker-app R1.1).
 
 ## 1. Devices
 
@@ -91,7 +91,7 @@ Server: day drawer lists two rows, neither greyed out; the register shows the in
 
 **9. Request signing never prompts (design DD2).**
 Open **History**, go back, open **Settings**, go back.
-Expect: both screens load (History lists the punches from steps 7–8 with date, HH:MM, "Check in" / "Check out") and no biometric sheet appears at any point: `/me` and `/punches` are signed with the device key, which has no user-authentication requirement.
+Expect: both screens load (the Timesheet shows today with the sessions from steps 7–8) and no biometric sheet appears at any point: `/me` is signed with the device key, which has no user-authentication requirement.
 
 ### C. Enrolment change and reinstall
 
@@ -335,7 +335,7 @@ Finish: phone Log out; sign in as **A** → Home (A).
 #### L. Home and the Attendance module
 
 **W14. Home: header, grid, status line, back (R6.4, R6.5, R6.6, R6.8, R10.1).**
-Expect: A's avatar and name, "Sri Ganesh Stores", today's date as "Thu, 3 Apr 2025", and at the right of the band the bell with a red "1" (TalkBack: "Notifications, 1 unread"); the banner stack (tap "Sri Ganesh Stores accepted you" → it goes, Home stays, the bell's badge goes); tap the bell → **Notifications** with that row and no dot, top bar back → Home; then the grid: **Attendance** as the one large tile with the status line "Not checked in", then **History** and **Profile** as two half tiles in one row. No Payslips, Leave, Advances or "Coming soon" tile anywhere (the server listed `ATTENDANCE, HISTORY, PROFILE` and nothing else). Hardware back on Home exits the app; open **History** → back returns to Home; on Sign in, Join or Waiting, back exits the app (R6.8). Rotate the phone: nothing is lost.
+Expect: A's avatar and name, "Sri Ganesh Stores", today's date as "Thu, 3 Apr 2025", and at the right of the band the bell with a red "1" (TalkBack: "Notifications, 1 unread"); the banner stack (tap "Sri Ganesh Stores accepted you" → it goes, Home stays, the bell's badge goes); tap the bell → **Notifications** with that row and no dot, top bar back → Home; then the grid: **Attendance** as the one large card with the status line "Not checked in", "--:--" under Check in and Check out, and a green **Check in** button, then **Timesheet** and **Profile** as two half tiles in one row. No Payslips, Leave, Advances or "Coming soon" tile anywhere (the server listed `ATTENDANCE, HISTORY, PROFILE` and nothing else). Hardware back on Home exits the app; open **Timesheet** → back returns to Home; on Sign in, Join or Waiting, back exits the app (R6.8). Rotate the phone: nothing is lost.
 Server: `GET /api/v1/hr/worker/me` (as A, with the Bearer token) → `state: "ACTIVE"`, `modules: ["ATTENDANCE","HISTORY","PROFILE"]`, `pairing.state: "NOT_PAIRED"`, `today.in: null`.
 
 **W15. Enable biometric check-in: the wrong-employee code, then the right one (R7.1, R7.2, R7.3, R7.6, R7.9).**
@@ -362,7 +362,7 @@ Expect: still on Profile, still signed in; the **Remove this phone** row is gone
 Server: as step 18 (`UNPAIRED`, `unpairedBy: "self"`, `unpairReason: "WORKER"`); `GET /hr/worker/me` → `pairing.state: "NOT_PAIRED"`. Stay unpaired for W19.
 
 **W19. TalkBack scripted run: pair → punch → history (R12.9).**
-Settings → Accessibility → TalkBack on. Web: **Pair a phone** on A's employee page. Phone, by swipe and double-tap only, with the screen dimmed if you like (TalkBack's screen curtain): Home → the Attendance tile announces "Attendance. Not checked in" → **I have a code** → the code field announces its label → type the 8 characters with the on-screen keyboard → **Continue** → "Is this you?" reads the shop and A's name → **Yes, this is me** → the consent headings and lists are read in order → **I agree** → **This phone is paired** → **Continue** → the punch button announces **"Check in"** (the direction, not just "button") → double-tap → the biometric sheet → pass → the confirmation "Checked in at HH:MM" is **announced without moving focus** (live region) → the button now announces "Check out" → **Back** → the Attendance tile announces "Attendance. Checked in HH:MM" → **History** → each row is one element reading date, time and direction → **Back** → Home.
+Settings → Accessibility → TalkBack on. Web: **Pair a phone** on A's employee page. Phone, by swipe and double-tap only, with the screen dimmed if you like (TalkBack's screen curtain): Home → the Attendance tile announces "Attendance. Not checked in" → **I have a code** → the code field announces its label → type the 8 characters with the on-screen keyboard → **Continue** → "Is this you?" reads the shop and A's name → **Yes, this is me** → the consent headings and lists are read in order → **I agree** → **This phone is paired** → **Continue** → the punch button announces **"Check in"** (the direction, not just "button") → double-tap → the biometric sheet → pass → the confirmation "Checked in at HH:MM" is **announced without moving focus** (live region) → the button now announces "Check out" → **Back** → the Attendance tile announces "Attendance. Checked in HH:MM" → **Timesheet** → each total reads as "Present, 1", each day as one button reading date, status and "Late" or "Check-out missing" → **Back** → Home.
 Expect: every control has a spoken label in English; no control is announced as "unlabelled" or by its testID; focus order is top to bottom; the Log out and Leave sheets, if opened, read question, explanation and both buttons. Record anything that was unreadable. TalkBack off.
 
 **W20. Log out keeps the pairing; same account needs no code (R1.1, R9.5, R9.6).**
@@ -469,6 +469,16 @@ After the salary month's last day and before it is finalised (create the run on 
 **W37. Pairing another phone (team-app-fixes R7.3).**
 With phone 1 paired, pair A's second phone with a new code. Phone 1: open **Attendance** or punch. Expect: Not enabled with the amber card "This phone was replaced by another phone." above "I have a code"; the bell's "Your attendance moved to a new phone. The old phone can no longer punch." opens Attendance.
 
+**W38. Check in from Home.**
+On an enabled phone: Home → the green **Check in** on the Attendance card. Expect: the Attendance screen opens and the biometric sheet comes up by itself, once. Pass it, go back: Home shows the time under Check in and a red **Check out**. Press **Check out** and cancel the sheet: nothing is stored, and the sheet does not come back by itself. On a phone without check-in enabled the button opens the "Enable biometric check-in" card. In airplane mode the same button saves the punch on the phone as in step 12.
+
+**W39. Timesheet and a day the manager marks.**
+Web: HR → Attendance, mark A **Half day** 10:33 to 14:00 for yesterday. Phone: the bell has a new row "Your attendance for … was marked: Half day, 10:33–14:00". Tap it → **Timesheet** opens on that day: "HD" in the calendar, a card with the times, the worked time and "Marked by manager"; Half day in the totals went up by one. Days nobody marked have no letter. Previous month works back to the joining month, next month stops at this one. Airplane mode, open again: the saved month with "Couldn't reach Stockkart…" and "Last updated HH:MM".
+
+**W40. Scan staff card (staff without a phone).**
+Web: HR → Employees → **Print QR cards**, print Mohan's card. A manager's phone with permission to mark attendance: Home → **Scan staff card** (the wide tile; absent for a manager without that permission) → scan the card on paper → "Check the person" with the name and code → **Check in Mohan** → "Mohan is checked in" → **Scan next card**, same card → now **Check out Mohan**. Also: **Not this person** stores nothing; a random QR and a card replaced on the web are refused in the server's words and the camera waits for **Scan again**; refusing the camera shows **Allow camera**; airplane mode while confirming shows the not-reachable line, and pressing again with network stores it once.
+Server: one IN and one OUT punch for Mohan, with the manager as the one who recorded them.
+
 ### 6.3 Server-side checks for section 6
 
 ```js
@@ -569,6 +579,9 @@ Copy once per release into the release ticket. One column per device; `P` pass, 
 | 19 Manager unpair → 403 → Pair ≤ 5 s              |              |             |              |              |                   |                    |
 | 20 Re-consent gate                                |              |             |              |              |                   |                    |
 | 21 http:// API URL refused at build (once)        |              |             |              |              |                   |                    |
+| W38 Check in / out from Home                      |              |             |              |              |                   |                    |
+| W39 Timesheet, marked day, notification           |              |             |              |              |                   |                    |
+| W40 Scan staff card                               |              |             |              |              |                   |                    |
 | 5.1 Register / employee screens checked           |              |             |              |              |                   |                    |
 | 5.2 Database rows checked (no secrets, no coords) |              |             |              |              |                   |                    |
 | 5.3 Metrics / Grafana checked                     |              |             |              |              |                   |                    |

@@ -55,6 +55,7 @@ describe('worker wire types', () => {
 
   it('knows the Team tiles of this version; an owner without an employee carries a team (team-app-manager R1)', () => {
     expect(TEAM_MODULE_KEYS).toEqual([
+      'SCAN_CARD',
       'APPROVALS',
       'TEAM_TODAY',
       'LEAVE_CALENDAR',

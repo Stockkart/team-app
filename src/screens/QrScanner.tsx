@@ -22,6 +22,10 @@ interface QrScannerProps {
   onScanned: (payload: string) => void;
   /** While true the camera keeps running but scans are ignored (a request is in flight). */
   paused?: boolean;
+  /** The camera box's height; `SCANNER_HEIGHT` when left out. */
+  height?: number;
+  /** Why the camera is needed, while it is not allowed; the pairing code's line when left out. */
+  permissionLine?: string;
 }
 
 /** Minimum gap between two scan callbacks; the camera reports the same QR many times a second. */
@@ -30,11 +34,16 @@ const SCAN_GAP_MS = 1500;
 /** The camera box's height. */
 export const SCANNER_HEIGHT = 240;
 
-export function QrScanner({ onScanned, paused = false }: QrScannerProps) {
+export function QrScanner({
+  onScanned,
+  paused = false,
+  height = SCANNER_HEIGHT,
+  permissionLine = t('pairing.allowCameraLine'),
+}: QrScannerProps) {
   const { tokens } = useTheme();
   const [permission, requestPermission] = useCameraPermissions();
   const box = {
-    height: SCANNER_HEIGHT,
+    height,
     borderRadius: tokens.radius.field,
     overflow: 'hidden' as const,
     marginBottom: tokens.space.md,
@@ -61,12 +70,7 @@ export function QrScanner({ onScanned, paused = false }: QrScannerProps) {
     return (
       <View style={box}>
         <Skeleton testID="qr-scanner-loading">
-          <SkeletonBlock
-            width="100%"
-            height={SCANNER_HEIGHT}
-            radius={tokens.radius.field}
-            onCanvas
-          />
+          <SkeletonBlock width="100%" height={height} radius={tokens.radius.field} onCanvas />
         </Skeleton>
       </View>
     );
@@ -85,7 +89,7 @@ export function QrScanner({ onScanned, paused = false }: QrScannerProps) {
         testID="qr-scanner-permission"
       >
         <AppText color="textPrimary" align="center">
-          {t('pairing.allowCameraLine')}
+          {permissionLine}
         </AppText>
         {permission.canAskAgain ? (
           <SecondaryButton

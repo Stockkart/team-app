@@ -64,7 +64,7 @@ const MONTH_IDS: readonly StringId[] = [
   'calendar.month12',
 ];
 
-const WEEKDAY_IDS: readonly StringId[] = [
+export const WEEKDAY_IDS: readonly StringId[] = [
   'calendar.weekMon',
   'calendar.weekTue',
   'calendar.weekWed',
@@ -274,7 +274,7 @@ export function CalendarSheet({
   );
 }
 
-interface ArrowButtonProps {
+export interface ArrowButtonProps {
   label: string;
   /** Point left. */
   flip?: boolean;
@@ -283,7 +283,8 @@ interface ArrowButtonProps {
   testID?: string;
 }
 
-function ArrowButton({ label, flip = false, disabled, onPress, testID }: ArrowButtonProps) {
+/** The month arrows, shared with `TimesheetCalendar`. */
+export function ArrowButton({ label, flip = false, disabled, onPress, testID }: ArrowButtonProps) {
   const { tokens } = useTheme();
   return (
     <Pressable

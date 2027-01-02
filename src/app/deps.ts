@@ -111,6 +111,8 @@ export interface AppDeps {
   foreground: ForegroundSource;
   /** Saves a payslip PDF once per line and opens the share sheet (team-app-pay A2.3). */
   payslipFiles: PayslipFiles;
+  /** A new UUID: the id of one scanned-card punch, so a resend is stored once. */
+  randomUUID: () => string;
   /** The payslips last opened, shown first on the next visit (team-app-fixes R4.2). */
   payslipCache: PayslipCache;
   /** The unread notices as last counted, for Home's Notices badge (team-app-fixes R3). */
@@ -210,6 +212,7 @@ export function createAppDeps(): AppDeps {
     punchFlow,
     queue,
     historyCache,
+    randomUUID: expoRandomUUID,
     sync,
     appVersion: readAppVersion(),
     onPairingEnded(listener) {

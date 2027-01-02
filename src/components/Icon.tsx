@@ -7,7 +7,7 @@
  * redesign (task 20.3) add `store` (the Join result card), `hourglass` (Waiting), `camera` (the
  * photo picker's badge), `chevron` (list rows), `document` and `lock` (Complete your profile),
  * `arrowIn` and `arrowOut` (History rows); `back` (a chevron pointing left) leads the top bar;
- * `eye` and `eyeOff` are My pay's show / hide amounts action. Each is `size` dp square in the
+ * `scan` is Scan staff card; `eye` and `eyeOff` are My pay's show / hide amounts action. Each is `size` dp square in the
  * colour token given (`brand` by default; `contrast.test.ts` measures every token pair an icon is
  * drawn in, 3:1).
  *
@@ -37,6 +37,7 @@ export type IconName =
   | 'arrowIn'
   | 'arrowOut'
   | 'calendar'
+  | 'scan'
   | 'back'
   | 'eye'
   | 'eyeOff';
@@ -60,6 +61,7 @@ export const ICON_NAMES: readonly IconName[] = [
   'arrowIn',
   'arrowOut',
   'calendar',
+  'scan',
   'back',
   'eye',
   'eyeOff',
@@ -362,6 +364,23 @@ export function Icon({ name, size, color = 'brand', testID }: IconProps) {
         </>
       );
       break;
+    case 'scan': {
+      const corner = { position: 'absolute' as const, width: size * 0.28, height: size * 0.28 };
+      const top = { top: size * 0.08, borderTopWidth: stroke, borderColor: paint };
+      const bottom = { bottom: size * 0.08, borderBottomWidth: stroke, borderColor: paint };
+      const left = { left: size * 0.08, borderLeftWidth: stroke };
+      const right = { right: size * 0.08, borderRightWidth: stroke };
+      glyph = (
+        <>
+          <View style={{ ...corner, ...top, ...left }} />
+          <View style={{ ...corner, ...top, ...right }} />
+          <View style={{ ...corner, ...bottom, ...left }} />
+          <View style={{ ...corner, ...bottom, ...right }} />
+          <View style={hbar(size * 0.84, size * 0.08, size / 2)} />
+        </>
+      );
+      break;
+    }
     case 'lock':
       glyph = (
         <>

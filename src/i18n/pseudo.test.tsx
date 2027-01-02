@@ -68,12 +68,6 @@ afterEach(cleanup);
 
 const ENGLISH = new Set<string>(Object.values(STRINGS_EN));
 
-/**
- * The HR-module history list inside the History module keeps the HR design's texts word for word
- * (`directionWords`, the dates); it is not a worker-app screen and is outside the strings layer.
- */
-const HR_MODULE_SUBTREES = ['[data-testid="history-list"]'];
-
 /** Elements that carry a text the worker reads: every `Text` (`span`) with no `Text` inside it. */
 function leafTexts(): Array<{ element: Element; text: string }> {
   return Array.from(document.querySelectorAll('span'))
@@ -81,8 +75,9 @@ function leafTexts(): Array<{ element: Element; text: string }> {
     .map((element) => ({ element, text: element.textContent ?? '' }));
 }
 
-function outsideHrModule({ element }: { element: Element }): boolean {
-  return !HR_MODULE_SUBTREES.some((selector) => element.closest(selector) !== null);
+/** The initial on an avatar is the person's name, not a text of the app ("P" is also Present). */
+function notAnInitial({ element }: { element: Element }): boolean {
+  return element.closest('[role="img"], [role="image"]') === null;
 }
 
 function isBracketed(text: string): boolean {
@@ -128,7 +123,7 @@ describe('pseudo-locale render pass (R12.11)', () => {
       // Every English string reached the screen through t(): under the pseudo-locale none of
       // them appears verbatim, and the screen shows pseudo-localised text.
       const verbatim = texts
-        .filter(outsideHrModule)
+        .filter(notAnInitial)
         .filter(({ text }) => ENGLISH.has(text))
         .map(({ text }) => text);
       expect(verbatim).toEqual([]);

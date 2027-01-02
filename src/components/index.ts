@@ -10,6 +10,7 @@
  */
 export { talkbackLabel } from './a11y';
 export { AppMark, type AppMarkProps } from './AppMark';
+export { AttendanceCard, type AttendanceCardProps } from './AttendanceCard';
 export { AppText, type AppTextProps } from './AppText';
 export { Avatar, initialOf, type AvatarProps, type AvatarVariant } from './Avatar';
 export {
@@ -115,6 +116,7 @@ export { StatusLine, type StatusLineProps } from './StatusLine';
 export { cardFrame, elevatedCard } from './surfaces';
 export { TextButton, type TextButtonProps } from './TextButton';
 export { SessionList, type SessionListProps } from './SessionList';
+export { TimesheetCalendar, type TimesheetCalendarProps } from './TimesheetCalendar';
 export { TodayCard, type TodayCardProps } from './TodayCard';
 export { TopBar, TOP_BAR_ICON_SIZE, type TopBarAction, type TopBarProps } from './TopBar';
 export { useConfirmSheet, type UseConfirmSheet } from './useConfirmSheet';

@@ -31,6 +31,8 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 
+import type { PunchDirection } from '@stockkart/attendance-protocol';
+
 import type { ShellScreenProps } from '../app/screenProps';
 import {
   PUNCH_DIAMETER,
@@ -48,6 +50,8 @@ import { PunchScreen } from './PunchScreen';
 
 export interface AttendanceModuleProps extends ShellScreenProps {
   state: StoredWorkerState;
+  /** Home's Check in / Check out button was tapped: start that punch (see `PunchScreen`). */
+  startPunch?: PunchDirection;
   /** "I have a code": open the pairing screen with the worker pairing flow (R7.2). */
   onHaveCode: () => void;
   onBack: () => void;
@@ -61,6 +65,7 @@ type Paired = boolean | null;
 export function AttendanceModule({
   deps,
   shell,
+  startPunch,
   onHaveCode,
   onBack,
   onAskMark,
@@ -168,6 +173,7 @@ export function AttendanceModule({
             presence: deps.presence,
           }}
           enabled={paired}
+          startPunch={startPunch}
           onHaveCode={onHaveCode}
           onUnpaired={onUnpaired}
           onSignerError={onSignerError}

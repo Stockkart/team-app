@@ -108,17 +108,20 @@ describe('AccountClient', () => {
       ok({ state: 'NO_SHOP', modules: [], notifications: { unread: 0, top: [] } }),
       ok({ shops: [] }),
       ok([]),
+      ok({ period: '2025-04', days: [] }),
       ok({ items: [], unread: 0 }),
     ]);
     await c.workerState();
     await c.lookupShops(' ramesh@example.in ');
     await c.history('2025-03-04', '2025-04-03');
+    await c.timesheet('2025-04');
     await c.notifications();
 
     expect(captured.map((r) => r.url)).toEqual([
       `${BASE}${ACCOUNT_ROUTES.me}`,
       `${BASE}${ACCOUNT_ROUTES.shops}?ownerEmail=ramesh%40example.in`,
       `${BASE}${ACCOUNT_ROUTES.punches}?from=2025-03-04&to=2025-04-03`,
+      `${BASE}${ACCOUNT_ROUTES.timesheet}?period=2025-04`,
       `${BASE}${ACCOUNT_ROUTES.notifications}`,
     ]);
     for (const request of captured) {

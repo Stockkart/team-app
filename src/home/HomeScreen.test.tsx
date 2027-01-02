@@ -81,6 +81,7 @@ function renderHome(
 ) {
   const onOpenModule = vi.fn();
   const onOpenNotifications = vi.fn();
+  const onPunch = vi.fn();
   const view = renderThemed(
     <WorkerHomeScreen
       deps={h.deps}
@@ -89,12 +90,13 @@ function renderHome(
       profile={PROFILE}
       offline={options.offline ?? false}
       onOpenModule={onOpenModule}
+      onPunch={onPunch}
       onOpenNotifications={onOpenNotifications}
       now={() => options.now ?? NOW}
     />,
     options.scheme,
   );
-  return { ...view, onOpenModule, onOpenNotifications };
+  return { ...view, onOpenModule, onPunch, onOpenNotifications };
 }
 
 describe('WorkerHomeScreen (R6.4–R6.7)', () => {
@@ -278,6 +280,28 @@ describe('WorkerHomeScreen (R6.4–R6.7)', () => {
     );
   });
 
+  it('the Attendance card shows both times and one button for the next punch', () => {
+    const { onPunch, onOpenModule } = renderHome(harness());
+    expect(screen.getByLabelText('Check in. 09:12')).toBeTruthy();
+    expect(screen.getByLabelText('Check out. Not yet')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Check out' }));
+    expect(onPunch).toHaveBeenCalledWith('OUT');
+    expect(onOpenModule).not.toHaveBeenCalled();
+    cleanup();
+
+    const done = { date: '2025-05-12', in: '09:12', out: '18:05', nextDirection: 'IN' as const };
+    const out = renderHome(harness(), { state: { ...ACTIVE, today: done } });
+    expect(screen.getByLabelText('Check out. 18:05')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Check in' }));
+    expect(out.onPunch).toHaveBeenCalledWith('IN');
+    cleanup();
+
+    // Yesterday's stored state: no times, and the button checks in.
+    renderHome(harness(), { state: { ...ACTIVE, today: { ...done, date: '2025-05-11' } } });
+    expect(screen.getByLabelText('Check in. Not yet')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Check in' })).toBeTruthy();
+  });
+
   it('offline: works from the stored state and says the server was not reached', () => {
     renderHome(harness(), { offline: true });
     expect(screen.getByTestId('home-offline').textContent).toBe(STRINGS_EN['common.notReachable']);
@@ -441,6 +465,22 @@ describe('Team tiles (team-app-manager R1.4, R1.5, R6.4)', () => {
     expect(screen.queryByTestId('home-module-attendance')).toBeNull();
     fireEvent.click(screen.getByTestId('home-team-approvals'));
     expect(onOpenModule).toHaveBeenCalledWith('APPROVALS');
+  });
+
+  it('Scan staff card is a wide tile of its own above the half tiles', () => {
+    const { onOpenModule } = renderHome(harness(), {
+      state: {
+        state: 'STAFF_NO_EMPLOYEE',
+        modules: [],
+        team: { ...TEAM, modules: ['SCAN_CARD', ...TEAM.modules] },
+      },
+    });
+    const tile = screen.getByRole('button', {
+      name: 'Scan staff card. For staff without a phone',
+    });
+    expect(screen.getByTestId('home-team-row-0').contains(tile)).toBe(false);
+    fireEvent.click(tile);
+    expect(onOpenModule).toHaveBeenCalledWith('SCAN_CARD');
   });
 
   it('the Approvals tile carries the waiting count', () => {

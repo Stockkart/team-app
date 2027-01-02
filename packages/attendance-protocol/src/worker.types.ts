@@ -35,7 +35,8 @@ export type EmployeeStatus = 'ACTIVE' | 'EXITED';
  * (R4.13, R8.7, R10.2), and the later additions. An approval in LINK mode sends
  * `JOIN_REQUEST_APPROVED` like any other (R10.2). `LEAVE_CANCEL_REQUESTED` and
  * `PROFILE_CHANGE_REQUESTED` go to approvers; `DEVICE_REPLACED`, `LEAVE_CANCEL_APPROVED`,
- * `LEAVE_CANCEL_KEPT`, `PROFILE_CHANGE_APPROVED` and `PROFILE_CHANGE_REJECTED` to the worker. A
+ * `LEAVE_CANCEL_KEPT`, `PROFILE_CHANGE_APPROVED`, `PROFILE_CHANGE_REJECTED` and
+ * `ATTENDANCE_MARKED` (somebody marked their attendance by hand) to the worker. A
  * type this version does not know is rendered as plain text, never thrown.
  */
 export type HrNotificationType =
@@ -65,7 +66,8 @@ export type HrNotificationType =
   | 'PROFILE_CHANGE_APPROVED'
   | 'PROFILE_CHANGE_REJECTED'
   | 'PRESENCE_AWAY'
-  | 'PRESENCE_AWAY_SELF';
+  | 'PRESENCE_AWAY_SELF'
+  | 'ATTENDANCE_MARKED';
 
 /** The four notification types this feature adds, for exhaustive rendering tests. */
 export const WORKER_NOTIFICATION_TYPES: readonly HrNotificationType[] = [
@@ -101,6 +103,7 @@ export function isModuleKey(key: string): key is ModuleKey {
  * {@link ModuleKey}, the server's list is `string[]` and an unknown key is the update tile.
  */
 export type TeamModuleKey =
+  | 'SCAN_CARD'
   | 'APPROVALS'
   | 'TEAM_TODAY'
   | 'LEAVE_CALENDAR'
@@ -111,6 +114,7 @@ export type TeamModuleKey =
 
 /** Every {@link TeamModuleKey}, in the order the server sends them. */
 export const TEAM_MODULE_KEYS: readonly TeamModuleKey[] = [
+  'SCAN_CARD',
   'APPROVALS',
   'TEAM_TODAY',
   'LEAVE_CALENDAR',

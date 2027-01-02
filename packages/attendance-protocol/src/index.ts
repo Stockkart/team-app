@@ -236,3 +236,16 @@ export type {
 } from './pay.types.js';
 export { PAY_QUERIES_PER_DAY, PAY_QUERY_MAX_NOTE } from './pay.types.js';
 export { MAX_PRESENCE_EVENTS } from './types.js';
+
+export type {
+  PunchStaffCardRequest,
+  ScannedStaffCardResponse,
+  ScanStaffCardRequest,
+  StaffCardResponse,
+} from './staff-card.types.js';
+export type {
+  TimesheetDay,
+  TimesheetDayStatus,
+  TimesheetTotals,
+  WorkerTimesheetResponse,
+} from './timesheet.types.js';

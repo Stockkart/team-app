@@ -48,6 +48,7 @@ export const MODULE_ROUTES: readonly RouteName[] = [
   ROUTES.Notices,
   ROUTES.Pay,
   ROUTES.Profile,
+  ROUTES.TeamScanCard,
   ROUTES.TeamApprovals,
   ROUTES.TeamToday,
   ROUTES.TeamEmployees,

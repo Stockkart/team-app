@@ -5,7 +5,9 @@
  * - `primary`: filled `brand`, label `buttonPrimary` in `textInverse`. `PrimaryButton`.
  * - `secondary`: `bgElevated` with a 1 dp `borderStrong` outline, label in `textPrimary`, optional
  *   leading icon. `SecondaryButton`.
- * - `dangerFilled`: filled `danger`, label in `textInverse`. The confirm button of `ConfirmSheet`.
+ * - `dangerFilled`: filled `danger`, label in `textInverse`. The confirm button of `ConfirmSheet`,
+ *   and Check out on Home's Attendance card.
+ * - `successFilled`: filled `success`, label in `textInverse`. Check in on Home's Attendance card.
  * - `dangerText`: text only, in `danger`, drawn 44 dp tall with `hitSlop` to 48. `DangerButton`.
  * - `text`: text only, in `textPrimary`, drawn 44 dp tall with `hitSlop` to 48. `TextButton`:
  *   "Back", "Cancel", "Not my shop".
@@ -36,6 +38,7 @@ export type ButtonVariant =
   | 'primary'
   | 'secondary'
   | 'dangerFilled'
+  | 'successFilled'
   | 'dangerText'
   | 'text'
   | 'link';
@@ -62,7 +65,7 @@ const PRESSED_OPACITY = 0.85;
 /** Loading, and disabled outlined / text faces. */
 const INACTIVE_OPACITY = 0.5;
 
-const FILLED: readonly ButtonVariant[] = ['primary', 'dangerFilled'];
+const FILLED: readonly ButtonVariant[] = ['primary', 'dangerFilled', 'successFilled'];
 
 export function BaseButton({
   variant,
@@ -108,6 +111,7 @@ export function BaseButton({
     mutedFace && { backgroundColor: tokens.color.bgMuted },
     !mutedFace && variant === 'primary' && { backgroundColor: tokens.color.brand },
     !mutedFace && variant === 'dangerFilled' && { backgroundColor: tokens.color.danger },
+    !mutedFace && variant === 'successFilled' && { backgroundColor: tokens.color.success },
     variant === 'secondary' && {
       backgroundColor: tokens.color.bgElevated,
       borderWidth: 1,

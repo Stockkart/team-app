@@ -26,6 +26,8 @@
  * "I have a code" (R7.1–R7.2); their params are the ones `ConsentScreen` declares. Nothing is
  * reachable before Sign in or Create account completes (R1.1).
  */
+import type { PunchDirection } from '@stockkart/attendance-protocol';
+
 import type { AppRouteName } from '../app/AppStateMachine';
 import type { ConsentRouteParams } from '../screens/ConsentScreen';
 
@@ -50,6 +52,7 @@ export const ROUTES = {
   Pay: 'Pay',
   Profile: 'Profile',
   // Team tiles for owners and managers (team-app-manager)
+  TeamScanCard: 'TeamScanCard',
   TeamApprovals: 'TeamApprovals',
   TeamToday: 'TeamToday',
   TeamEmployees: 'TeamEmployees',
@@ -120,13 +123,16 @@ export type RootStackParamList = {
   Offline: undefined;
   Home: undefined;
   Notifications: undefined;
-  Attendance: undefined;
-  History: undefined;
+  /** `punch`: Home's Check in / Check out button was tapped; the screen starts that punch. */
+  Attendance: { punch: PunchDirection } | undefined;
+  /** `date`: open this day's month with the day selected (an "attendance marked" notification). */
+  History: { date: string } | undefined;
   Leave: undefined;
   MarkRequest: undefined;
   Notices: undefined;
   Pay: undefined;
   Profile: undefined;
+  TeamScanCard: undefined;
   TeamApprovals: undefined;
   TeamToday: undefined;
   TeamEmployees: undefined;

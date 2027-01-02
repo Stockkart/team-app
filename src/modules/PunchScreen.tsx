@@ -44,7 +44,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 
-import type { AppStatusResponse } from '@stockkart/attendance-protocol';
+import type { AppStatusResponse, PunchDirection } from '@stockkart/attendance-protocol';
 
 import { isNotReachable, isServerRefusal } from '../api/appClient';
 import {
@@ -106,6 +106,12 @@ export interface PunchScreenProps {
   deps: PunchScreenDeps;
   /** This phone holds a pairing (R7.1): the full screen. Otherwise the muted button and the code card. */
   enabled: boolean;
+  /**
+   * Home's Check in / Check out was tapped: start this punch once, as soon as `/me` has answered.
+   * Not started when the next punch turns out to be the other one, so a stale Home never checks
+   * the worker out instead of in.
+   */
+  startPunch?: PunchDirection;
   /** "I have a code" (R7.2). */
   onHaveCode: () => void;
   /**
@@ -134,6 +140,7 @@ const EMPTY_QUEUE: QueueState = { waiting: 0, refused: [], newestDirection: null
 export function PunchScreen({
   deps,
   enabled,
+  startPunch,
   onHaveCode,
   onUnpaired,
   onSignerError,
@@ -374,6 +381,19 @@ export function PunchScreen({
     onUnpaired,
     settings?.radiusMetres,
   ]);
+
+  // Only what the phone could do when the screen opened: pairing it later never starts a punch.
+  const toStart = useRef(enabled ? startPunch : undefined);
+  useEffect(() => {
+    const wanted = toStart.current;
+    if (wanted === undefined || loading) {
+      return;
+    }
+    toStart.current = undefined;
+    if (wanted === direction && status?.canPunch !== false) {
+      void onPunch();
+    }
+  }, [loading, direction, status?.canPunch, onPunch]);
 
   const dismiss = useCallback(
     (punchId: string) => {

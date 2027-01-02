@@ -36,6 +36,7 @@ function renderList(h: Harness) {
   const onBack = vi.fn();
   const onOpenModule = vi.fn();
   const onOpenMarkRequest = vi.fn();
+  const onOpenTimesheetDay = vi.fn();
   renderThemed(
     <NotificationsScreen
       deps={h.deps}
@@ -43,9 +44,10 @@ function renderList(h: Harness) {
       onBack={onBack}
       onOpenModule={onOpenModule}
       onOpenMarkRequest={onOpenMarkRequest}
+      onOpenTimesheetDay={onOpenTimesheetDay}
     />,
   );
-  return { onBack, onOpenModule, onOpenMarkRequest };
+  return { onBack, onOpenModule, onOpenMarkRequest, onOpenTimesheetDay };
 }
 
 function serverSends(h: Harness, items: CachedNotification[]) {
@@ -56,6 +58,16 @@ function serverSends(h: Harness, items: CachedNotification[]) {
 }
 
 describe('NotificationsScreen', () => {
+  it('"your attendance was marked" opens the Timesheet on that day', async () => {
+    const h = harness();
+    const text = 'Your attendance for Mon, 12 May was marked: Half day, 10:33–14:00';
+    serverSends(h, [{ ...row('m1', 'ATTENDANCE_MARKED', '2025-05-12T09:00:00Z'), text }]);
+    const { onOpenTimesheetDay, onOpenModule } = renderList(h);
+    fireEvent.click(await screen.findByRole('button', { name: new RegExp('10:33') }));
+    await waitFor(() => expect(onOpenTimesheetDay).toHaveBeenCalledWith('2025-05-12'));
+    expect(onOpenModule).not.toHaveBeenCalled();
+  });
+
   it('pulses placeholders until the server answers, then lists every row newest first with unread marked', async () => {
     const h = harness();
     let answer: (value: WorkerNotificationsResponse) => void = () => undefined;

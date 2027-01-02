@@ -565,6 +565,7 @@ describe('Icon', () => {
       'arrowIn',
       'arrowOut',
       'calendar',
+      'scan',
       'back',
       'eye',
       'eyeOff',
