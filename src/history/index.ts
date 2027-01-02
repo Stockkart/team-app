@@ -11,9 +11,7 @@ export {
   toHistoryEntries,
   toHistoryEntry,
 } from './HistoryCache';
-export type { HistoryCacheOptions, HistoryEntry } from './HistoryCache';
-export { loadHistory } from './loadHistory';
-export type { HistoryClient, HistoryDeps, HistoryLoad } from './loadHistory';
+export type { CachedTimesheet, HistoryCacheOptions, HistoryEntry } from './HistoryCache';
 export {
   HISTORY_WINDOW_DAYS,
   KOLKATA_OFFSET_MS,

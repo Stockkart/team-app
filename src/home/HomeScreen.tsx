@@ -37,11 +37,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import type { ModuleKey, TeamModuleKey } from '@stockkart/attendance-protocol';
+import type { ModuleKey, PunchDirection, TeamModuleKey } from '@stockkart/attendance-protocol';
 
 import type { ShellScreenProps } from '../app/screenProps';
 import {
   AppText,
+  AttendanceCard,
   Avatar,
   Badge,
   GradientHeader,
@@ -70,6 +71,8 @@ export interface WorkerHomeScreenProps extends ShellScreenProps {
   /** The server was not reachable: the screen works from `state` and says so. */
   offline: boolean;
   onOpenModule: (key: ModuleKey | TeamModuleKey) => void;
+  /** Check in / Check out on the Attendance card: the Attendance screen starts that punch. */
+  onPunch: (direction: PunchDirection) => void;
   /** The bell: the Notifications list (team-app-fixes R2.2). */
   onOpenNotifications: () => void;
   /** Phone clock in epoch milliseconds; `Date.now` on the phone. */
@@ -116,6 +119,7 @@ export function WorkerHomeScreen({
   profile,
   offline,
   onOpenModule,
+  onPunch,
   onOpenNotifications,
   now = Date.now,
 }: WorkerHomeScreenProps) {
@@ -131,7 +135,8 @@ export function WorkerHomeScreen({
 
   // Away alerts (away-alerts L3.1): start or stop the shop geofence from the state's today, and
   // send any crossings the phone saved; a no-op without a pairing or without Away alerts.
-  const checkedIn = isTodayCurrent(state, nowMs) && state.today?.nextDirection === 'OUT';
+  const today = isTodayCurrent(state, nowMs) ? state.today : undefined;
+  const checkedIn = today?.nextDirection === 'OUT';
   useEffect(() => {
     // test harnesses build partial deps; the phone always has both
     const presence: AppDepsPresence | undefined = deps.presence;
@@ -180,7 +185,8 @@ export function WorkerHomeScreen({
         key={tile.key}
         icon={tile.def.icon}
         label={t(tile.def.label)}
-        size="half"
+        statusLine={tile.def.line ? t(tile.def.line) : undefined}
+        size={tile.def.line ? 'large' : 'half'}
         tint={tile.def.tint}
         badge={
           tile.key === 'APPROVALS' && approvals > 0
@@ -204,12 +210,22 @@ export function WorkerHomeScreen({
   const large = tiles.filter((tile) => tile.kind === 'module' && tile.def.size === 'large');
   const half = tiles.filter((tile) => !(tile.kind === 'module' && tile.def.size === 'large'));
   const renderTile = (tile: Tile) =>
-    tile.kind === 'module' ? (
+    tile.key === 'ATTENDANCE' ? (
+      <AttendanceCard
+        key={tile.key}
+        statusLine={todayLine(state, nowMs)}
+        checkIn={today?.in}
+        checkOut={checkedIn ? null : today?.out}
+        direction={checkedIn ? 'OUT' : 'IN'}
+        onOpen={() => onOpenModule('ATTENDANCE')}
+        onPunch={onPunch}
+        testID="home-module-attendance"
+      />
+    ) : tile.kind === 'module' ? (
       <ModuleTile
         key={tile.key}
         icon={tile.def.icon}
         label={t(tile.def.label)}
-        statusLine={tile.key === 'ATTENDANCE' ? todayLine(state, nowMs) : undefined}
         size={tile.def.size}
         tint={tile.def.tint}
         badge={
@@ -235,8 +251,11 @@ export function WorkerHomeScreen({
       />
     );
 
+  const wideTeamTiles = teamTiles.filter((tile) => tile.kind === 'module' && tile.def.line);
   const teamCells = [
-    ...teamTiles.map((tile) => ({ key: tile.key, element: renderTeamTile(tile) })),
+    ...teamTiles
+      .filter((tile) => !wideTeamTiles.includes(tile))
+      .map((tile) => ({ key: tile.key, element: renderTeamTile(tile) })),
     ...(teamTiles.length > 0 && !state.modules.includes('PROFILE')
       ? [
           {
@@ -322,6 +341,11 @@ export function WorkerHomeScreen({
       {teamTiles.length > 0 ? (
         <View style={{ marginTop: tokens.space.sm }} testID="home-team">
           {headings ? <SectionHeading text={t('home.teamHeading')} /> : null}
+          {wideTeamTiles.map((tile) => (
+            <View key={tile.key} style={{ marginBottom: tokens.space.sm }}>
+              {renderTeamTile(tile)}
+            </View>
+          ))}
           {pairs(teamCells).map((row, index) => (
             <View
               key={row.map((cell) => cell.key).join('|')}

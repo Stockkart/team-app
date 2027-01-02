@@ -10,12 +10,15 @@
  * - "your attendance moved to a new phone" → Attendance, which shows whether this phone is still
  *   paired (team-app-fixes R7.3);
  * - an attendance request decision → Mark request;
+ * - "your attendance was marked" → Timesheet, on that day ({@link attendanceDayOf});
  * - "your payslip is ready" / "your salary was paid" → My pay (team-app-pay A3.3);
  * - anything else (a join approval, a row for approvers, a type this version does not know) →
  *   `null`: the caller
  *   re-reads the state, which decides the screen.
  */
 import type { ModuleKey, TeamModuleKey } from '@stockkart/attendance-protocol';
+
+import { kolkataDate, parseInstant } from '../history/kolkataDates';
 
 export type NotificationTarget = ModuleKey | TeamModuleKey | 'MARK_REQUEST';
 
@@ -32,6 +35,7 @@ const TARGETS: Readonly<Record<string, NotificationTarget>> = {
   DEVICE_REPLACED: 'ATTENDANCE',
   ATTENDANCE_REQUEST_APPROVED: 'MARK_REQUEST',
   ATTENDANCE_REQUEST_REJECTED: 'MARK_REQUEST',
+  ATTENDANCE_MARKED: 'HISTORY',
   PAYSLIP_READY: 'PAY',
   SALARY_PAID: 'PAY',
   // A manager's rows: something waits for a decision (team-app-manager R6.3)
@@ -51,6 +55,30 @@ export function notificationTarget(type: string | null | undefined): Notificatio
     return null;
   }
   return TARGETS[type];
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/**
+ * The first day an "attendance marked" line names ("Your attendance for Tue, 8 Apr was marked"),
+ * as `yyyy-MM-dd`. The line has no year: it is the newest such day not after the message. Null for
+ * any other notification, or when the line names no day (the Timesheet then opens on today).
+ */
+export function attendanceDayOf(item: {
+  type: string;
+  text: string;
+  createdAt: string;
+}): string | null {
+  const named = new RegExp(`\\b(\\d{1,2}) (${MONTHS.join('|')})\\b`).exec(item.text);
+  const sentAt = parseInstant(item.createdAt);
+  if (item.type !== 'ATTENDANCE_MARKED' || !named || sentAt === null) {
+    return null;
+  }
+  const sentOn = kolkataDate(sentAt);
+  const month = String(MONTHS.indexOf(named[2]) + 1).padStart(2, '0');
+  const monthDay = `${month}-${named[1].padStart(2, '0')}`;
+  const year = Number(sentOn.slice(0, 4));
+  return `${monthDay <= sentOn.slice(5) ? year : year - 1}-${monthDay}`;
 }
 
 /** Opens what a notification is about through the screen's navigation callbacks. */

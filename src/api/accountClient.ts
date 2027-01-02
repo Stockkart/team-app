@@ -42,23 +42,38 @@ import type {
   AbandonPairingRequest,
   AbandonPairingResponse,
   AppErrorCode,
+  ApproveJoinRequestRequest,
   AttendanceRequestResponse,
+  AttendanceRequestsPageResponse,
   ClaimPairingRequest,
   ClaimPairingResponse,
   CompletePairingRequest,
   CreateAttendanceRequestRequest,
   CreateJoinRequestRequest,
+  CreateNoticeRequest,
+  DecideAttendanceRequestRequest,
+  JoinRequestDecision,
+  JoinRequestDetail,
   JoinRequestSelfResponse,
+  JoinRequestsPageResponse,
   LeavePreviewResponse,
   LeaveRequestResponse,
   MarkAllNotificationsReadResponse,
   MarkNotificationReadResponse,
   MyLeaveResponse,
+  NoticeRecipientResponse,
+  NoticeResponse,
+  NoticesPageResponse,
   PairingBootstrap,
+  PairingCodeResponse,
+  PairingStateResponse,
   PayQueryRequest,
   ProfileChangeRequestResponse,
   PunchResponse,
+  PunchStaffCardRequest,
   RequestLeaveRequest,
+  ScanStaffCardRequest,
+  ScannedStaffCardResponse,
   ShopLookupResponse,
   UpdateWorkerProfileRequest,
   WorkerAccountRole,
@@ -70,18 +85,7 @@ import type {
   WorkerPayslipSummary,
   WorkerProfileResponse,
   WorkerStateResponse,
-  ApproveJoinRequestRequest,
-  AttendanceRequestsPageResponse,
-  DecideAttendanceRequestRequest,
-  JoinRequestDecision,
-  JoinRequestDetail,
-  JoinRequestsPageResponse,
-  PairingCodeResponse,
-  PairingStateResponse,
-  CreateNoticeRequest,
-  NoticeRecipientResponse,
-  NoticeResponse,
-  NoticesPageResponse,
+  WorkerTimesheetResponse,
 } from '@stockkart/attendance-protocol';
 
 import type { AccountProfile, StoredAccount } from '../state/authStore';
@@ -255,6 +259,8 @@ export const TEAM_ROUTES = {
   daily: '/hr/attendance/daily',
   days: '/hr/attendance/days',
   markUnmarkedPresent: '/hr/attendance/mark-unmarked-present',
+  scanCard: '/hr/attendance/cards/scan',
+  punchCard: '/hr/attendance/cards/punch',
   employees: '/hr/employees',
   employee: (id: string) => `/hr/employees/${encodeURIComponent(id)}`,
   pairing: (id: string) => `/hr/employees/${encodeURIComponent(id)}/pairing`,
@@ -286,6 +292,7 @@ export const ACCOUNT_ROUTES = {
   complete: '/hr/worker/pairings/complete',
   abandon: '/hr/worker/pairings/abandon',
   punches: '/hr/worker/punches',
+  timesheet: '/hr/worker/attendance',
   profile: '/hr/worker/profile',
   withdrawProfileChange: '/hr/worker/profile/change-request/withdraw',
   leave: '/hr/worker/leave',
@@ -448,6 +455,13 @@ export class AccountClient {
     requireDate(to, 'to');
     const query = `from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`;
     return this.session<PunchResponse[]>('GET', ACCOUNT_ROUTES.punches, { query });
+  }
+
+  /** The worker's own month as the shop's register has it, hand marks included; `YYYY-MM`. */
+  timesheet(period: string): Promise<WorkerTimesheetResponse> {
+    return this.session<WorkerTimesheetResponse>('GET', ACCOUNT_ROUTES.timesheet, {
+      query: `period=${encodeURIComponent(period)}`,
+    });
   }
 
   /** The Profile screen's data (R8.1). */
@@ -780,6 +794,17 @@ export class AccountClient {
     return this.session<TeamMarkUnmarkedResult>('POST', TEAM_ROUTES.markUnmarkedPresent, {
       body: { dates: [date], ...(reason ?? {}) },
     });
+  }
+
+  /** Whose printed card this is and what confirming would do; stores nothing (MARK_ATTENDANCE). */
+  teamScanCard(card: string): Promise<ScannedStaffCardResponse> {
+    const body: ScanStaffCardRequest = { card };
+    return this.session<ScannedStaffCardResponse>('POST', TEAM_ROUTES.scanCard, { body });
+  }
+
+  /** Checks the card's owner in or out; the same `punchId` is stored once (MARK_ATTENDANCE). */
+  teamPunchCard(body: PunchStaffCardRequest): Promise<ScannedStaffCardResponse> {
+    return this.session<ScannedStaffCardResponse>('POST', TEAM_ROUTES.punchCard, { body });
   }
 
   /** Employees, 20 a page, by name (VIEW_EMPLOYEES); `q` searches name, code and phone. */

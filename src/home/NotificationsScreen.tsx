@@ -21,12 +21,14 @@ import { useInbox } from '../join/useInbox';
 import { sentAtText } from '../modules/NoticesModule';
 import type { CachedNotification } from '../state/NotificationsCache';
 import { useTheme } from '../theme';
-import { notificationTarget, openTarget } from './notificationTarget';
+import { attendanceDayOf, notificationTarget, openTarget } from './notificationTarget';
 
 export interface NotificationsScreenProps extends ShellScreenProps {
   onBack: () => void;
   onOpenModule: (key: ModuleKey | TeamModuleKey) => void;
   onOpenMarkRequest: () => void;
+  /** \"Your attendance was marked\": the Timesheet on that day. */
+  onOpenTimesheetDay: (date: string) => void;
 }
 
 /** The unread dot at the end of a row. */
@@ -37,6 +39,7 @@ export function NotificationsScreen({
   shell,
   onBack,
   onOpenModule,
+  onOpenTimesheetDay,
   onOpenMarkRequest,
 }: NotificationsScreenProps) {
   const inbox = useInbox(deps, shell);
@@ -45,6 +48,11 @@ export function NotificationsScreen({
   const open = useCallback(
     (item: CachedNotification) => {
       void inbox.markRead(item.id).then(() => {
+        const day = attendanceDayOf(item);
+        if (day !== null) {
+          onOpenTimesheetDay(day);
+          return;
+        }
         const target = notificationTarget(item.type);
         if (target === null) {
           void shell.refresh();
@@ -53,7 +61,7 @@ export function NotificationsScreen({
         openTarget(target, onOpenModule, onOpenMarkRequest);
       });
     },
-    [inbox, onOpenModule, onOpenMarkRequest, shell],
+    [inbox, onOpenModule, onOpenTimesheetDay, onOpenMarkRequest, shell],
   );
 
   const markAll = useCallback(async () => {

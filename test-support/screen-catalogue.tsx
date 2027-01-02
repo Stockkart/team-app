@@ -25,8 +25,10 @@ import type {
   AppStatusResponse,
   ClaimPairingResponse,
   PairingBootstrap,
-  PunchResponse,
+  TimesheetDay,
+  TimesheetDayStatus,
   WorkerProfileResponse,
+  WorkerTimesheetResponse,
 } from '@stockkart/attendance-protocol';
 
 import type { PhotoModules, PickedImage } from '../src/account/photo';
@@ -57,7 +59,8 @@ import { AdvancesModule } from '../src/modules/AdvancesModule';
 import { LeaveCalendarModule } from '../src/modules/LeaveCalendarModule';
 import { PayrollStatusModule } from '../src/modules/PayrollStatusModule';
 import { SendNoticesModule } from '../src/modules/SendNoticesModule';
-import { teamHarness, teamState } from './team-harness';
+import { CheckPerson, ScanCardModule, ScanDone } from '../src/modules/ScanCardModule';
+import { CARD, teamHarness, teamState } from './team-harness';
 import { PayModule } from '../src/modules/PayModule';
 import { CodeAttemptLockout } from '../src/pairing/CodeAttemptLockout';
 import { PairingFlow } from '../src/pairing/PairingFlow';
@@ -214,18 +217,6 @@ const SERVER_PROFILE: WorkerProfileResponse = {
   pairingState: 'PAIRED',
 };
 
-function punch(id: string, at: string): PunchResponse {
-  return {
-    id,
-    employeeId: 'e1',
-    at,
-    source: 'BIOMETRIC_APP',
-    direction: 'IN',
-    flags: [],
-    counted: true,
-  };
-}
-
 // --- per-screen builders ---
 
 function accountDeps(overrides: Record<string, unknown> = {}): AppDeps {
@@ -378,6 +369,7 @@ function home(state: StoredWorkerState, isOffline: boolean, label: string): Scre
           profile={PROFILE}
           offline={isOffline}
           onOpenModule={vi.fn()}
+          onPunch={vi.fn()}
           onOpenNotifications={vi.fn()}
           now={() => NOW}
         />
@@ -411,6 +403,7 @@ const notifications: ScreenCase = {
         shell={h.shell}
         onBack={vi.fn()}
         onOpenModule={vi.fn()}
+        onOpenTimesheetDay={vi.fn()}
         onOpenMarkRequest={vi.fn()}
       />
     );
@@ -429,6 +422,7 @@ const notificationsEmpty: ScreenCase = {
         shell={h.shell}
         onBack={vi.fn()}
         onOpenModule={vi.fn()}
+        onOpenTimesheetDay={vi.fn()}
         onOpenMarkRequest={vi.fn()}
       />
     );
@@ -616,22 +610,63 @@ function attendance(record: PairingRecord | null): ScreenCase {
   };
 }
 
+const TIMESHEET: WorkerTimesheetResponse = {
+  period: '2025-05',
+  totals: { present: 6, halfDays: 1, absent: 1, leave: 0.5, weekOff: 2, holiday: 1 },
+  days: (
+    [
+      ['HOLIDAY'],
+      ['PRESENT', { sessions: [{ in: '09:48', out: '18:04' }], workedMinutes: 496, late: true }],
+      ['ABSENT'],
+      ['WEEK_OFF'],
+      ['LEAVE', { otherHalf: 'PRESENT' }],
+      ['PRESENT'],
+      ['PRESENT'],
+      ['PRESENT', { sessions: [{ in: '09:02', out: null }], missingCheckOut: true }],
+      ['PRESENT'],
+      ['UNMARKED'],
+      ['WEEK_OFF'],
+      [
+        'HALF_DAY',
+        {
+          sessions: [{ in: '10:33', out: '14:00' }],
+          workedMinutes: 207,
+          markedByHand: true,
+          flags: ['RECORDED_OFFLINE'],
+        },
+      ],
+    ] as [TimesheetDayStatus, Partial<TimesheetDay>?][]
+  ).map(([status, extra], i) => ({
+    date: `2025-05-${String(i + 1).padStart(2, '0')}`,
+    status,
+    future: false,
+    late: false,
+    missingCheckOut: false,
+    markedByHand: false,
+    sessions: [],
+    flags: [],
+    ...extra,
+  })),
+};
+
 const history: ScreenCase = {
-  name: 'History',
+  name: 'Timesheet',
   element: () => {
     const deps = {
-      account: {
-        history: vi.fn(async () => [
-          punch('a', '2025-05-10T04:05:00Z'),
-          punch('b', '2025-05-12T03:40:00Z'),
-        ]),
-      },
+      account: { timesheet: vi.fn(async () => TIMESHEET) },
       historyCache: new HistoryCache(new MemoryDatabase(), { now: () => NOW }),
-      pairingStore: { wipe: vi.fn(async () => undefined) },
     } as unknown as AppDeps;
-    return <HistoryModule deps={deps} shell={shellActions()} onBack={vi.fn()} now={() => NOW} />;
+    return (
+      <HistoryModule
+        deps={deps}
+        shell={shellActions()}
+        onBack={vi.fn()}
+        now={() => NOW}
+        onAskMark={vi.fn()}
+      />
+    );
   },
-  ready: () => screen.findByTestId('history-row-b'),
+  ready: () => screen.findByTestId('history-day-2025-05-12'),
   primaryButtons: 0,
 };
 
@@ -1059,6 +1094,36 @@ function teamCase(
   };
 }
 
+const scanCard = teamCase(
+  'Team · Scan staff card',
+  (h) => <ScanCardModule deps={h.deps} shell={h.shell} onBack={vi.fn()} />,
+  () => screen.findByTestId('screen-scan-card'),
+  0,
+);
+
+const checkPerson = teamCase(
+  'Team · Check the person',
+  () => (
+    <CheckPerson person={CARD} busy={false} error={null} onConfirm={vi.fn()} onBack={vi.fn()} />
+  ),
+  () => screen.findByTestId('screen-scan-card-check'),
+  1,
+);
+
+const scanDone = teamCase(
+  'Team · Card scanned',
+  () => (
+    <ScanDone
+      person={{ ...CARD, punched: 'IN' }}
+      managerName="Anita Sharma"
+      onNext={vi.fn()}
+      onBack={vi.fn()}
+    />
+  ),
+  () => screen.findByTestId('screen-scan-card-done'),
+  1,
+);
+
 const approvals = teamCase(
   'Team · Approvals',
   (h) => <ApprovalsModule deps={h.deps} shell={h.shell} state={teamState()} onBack={vi.fn()} />,
@@ -1226,6 +1291,9 @@ export const SCREEN_CASES: readonly ScreenCase[] = [
   editDetails(true),
   completeProfile,
   teamHome,
+  scanCard,
+  checkPerson,
+  scanDone,
   approvals,
   approval,
   teamToday,

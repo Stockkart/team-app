@@ -115,6 +115,25 @@ describe('HistoryCache', () => {
     expect(await c.count()).toBe(1);
   });
 
+  it('keeps the two newest timesheet months, drops the saved punches, and clear empties all', async () => {
+    const { cache: c } = cache();
+    await c.replaceAll([entry('x', '2025-04-03T03:00:00Z')], '2025-03-04');
+    const month = (period: string) => ({
+      period,
+      totals: { present: 1, halfDays: 0, absent: 0, leave: 0, weekOff: 0, holiday: 0 },
+      days: [],
+    });
+    for (const period of ['2025-04', '2025-02', '2025-03']) {
+      await c.saveTimesheet(month(period));
+    }
+    expect(await c.timesheet('2025-04')).toEqual({ sheet: month('2025-04'), savedAt: NOW });
+    expect(await c.timesheet('2025-03')).not.toBeNull();
+    expect(await c.timesheet('2025-02')).toBeNull();
+    expect(await c.list()).toEqual([]);
+    await c.clear();
+    expect(await c.timesheet('2025-04')).toBeNull();
+  });
+
   it('clear empties the table and forgets when it was fetched', async () => {
     const { cache: c } = cache();
     await c.replaceAll([entry('x', '2025-04-03T03:00:00Z')], '2025-03-04');

@@ -37,8 +37,18 @@ vi.mock('expo-camera', () => ({
 // has its own tests and needs the whole of `AppDeps` (sync worker, punch flow). Here a marker: the
 // code button when not enabled, so the navigator's Pair route can be reached, else `punch-home`.
 vi.mock('../modules/PunchScreen', () => ({
-  PunchScreen: ({ enabled, onHaveCode }: { enabled: boolean; onHaveCode: () => void }) =>
-    enabled ? (
+  PunchScreen: ({
+    enabled,
+    startPunch,
+    onHaveCode,
+  }: {
+    enabled: boolean;
+    startPunch?: string;
+    onHaveCode: () => void;
+  }) =>
+    startPunch ? (
+      <div data-testid="punch-started" data-direction={startPunch} />
+    ) : enabled ? (
       <div data-testid="punch-home" />
     ) : (
       <button type="button" data-testid="attendance-code" onClick={onHaveCode} />
@@ -50,6 +60,12 @@ vi.mock('expo-secure-store', () => ({
   setItemAsync: vi.fn(),
   deleteItemAsync: vi.fn(),
   WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'WHEN_UNLOCKED_THIS_DEVICE_ONLY',
+}));
+vi.mock('expo-haptics', () => ({
+  impactAsync: vi.fn(async () => undefined),
+  notificationAsync: vi.fn(async () => undefined),
+  ImpactFeedbackStyle: { Medium: 'medium' },
+  NotificationFeedbackType: { Error: 'error' },
 }));
 vi.mock('expo-crypto', () => ({ randomUUID: () => 'EXPO-UUID' }));
 
@@ -383,6 +399,22 @@ describe('RootNavigator (worker-app task 13.4)', () => {
       ),
     ).toBeTruthy();
     expect(within(focused()).queryByText(/Ravi Kumar/)).toBeNull();
+  });
+
+  it("Home's Check in opens Attendance with that punch; the card itself only opens it", async () => {
+    await signedIn(h);
+    h.workerState.mockResolvedValue(ACTIVE);
+    renderNavigator(h.deps);
+    await waitForRoute('Home');
+    fireEvent.click(within(focused()).getByRole('button', { name: 'Check in' }));
+    await waitForRoute('Attendance');
+    const started = await within(focused()).findByTestId('punch-started');
+    expect(started.getAttribute('data-direction')).toBe('IN');
+    fireEvent.click(within(focused()).getByTestId('attendance-back'));
+    await waitForRoute('Home');
+    fireEvent.click(within(focused()).getByTestId('home-module-attendance'));
+    await waitForRoute('Attendance');
+    expect(within(focused()).queryByTestId('punch-started')).toBeNull();
   });
 
   it('moves from Waiting to Home when a later read says ACTIVE (R3.10)', async () => {

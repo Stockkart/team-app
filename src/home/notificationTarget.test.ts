@@ -5,7 +5,36 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 
-import { notificationTarget, openTarget } from './notificationTarget';
+import { attendanceDayOf, notificationTarget, openTarget } from './notificationTarget';
+
+describe('attendanceDayOf', () => {
+  const marked = (text: string, createdAt: string) =>
+    attendanceDayOf({ type: 'ATTENDANCE_MARKED', text, createdAt });
+
+  it('is the first day the line names, in the year before the message when it is later', () => {
+    const line = 'Your attendance for Thu, 1 Jan was marked: Present, 09:00–18:00';
+    expect(marked(line, '2027-01-02T04:00:00Z')).toBe('2027-01-01');
+    expect(
+      marked(
+        'Your attendance for 2 days from 30 Dec to 31 Dec was updated',
+        '2027-01-02T04:00:00Z',
+      ),
+    ).toBe('2026-12-30');
+    // 31 Dec, 23:30 UTC is already 1 January in the shop.
+    expect(marked(line, '2026-12-31T23:30:00Z')).toBe('2027-01-01');
+  });
+
+  it('is null for a line without a day and for any other notification', () => {
+    expect(marked('Your attendance was updated', '2027-01-02T04:00:00Z')).toBeNull();
+    expect(
+      attendanceDayOf({
+        type: 'LEAVE_APPROVED',
+        text: 'Your leave for 17 Dec was approved',
+        createdAt: '2027-01-02T04:00:00Z',
+      }),
+    ).toBeNull();
+  });
+});
 
 describe('notificationTarget', () => {
   it('opens the screen each type is about', () => {
@@ -16,6 +45,7 @@ describe('notificationTarget', () => {
     expect(notificationTarget('LEAVE_DEADLINE_SOON')).toBe('LEAVE');
     expect(notificationTarget('ATTENDANCE_REQUEST_APPROVED')).toBe('MARK_REQUEST');
     expect(notificationTarget('ATTENDANCE_REQUEST_REJECTED')).toBe('MARK_REQUEST');
+    expect(notificationTarget('ATTENDANCE_MARKED')).toBe('HISTORY');
     expect(notificationTarget('PAYSLIP_READY')).toBe('PAY');
     expect(notificationTarget('SALARY_PAID')).toBe('PAY');
     expect(notificationTarget('LEAVE_CANCEL_APPROVED')).toBe('LEAVE');

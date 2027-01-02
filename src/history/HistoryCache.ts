@@ -1,5 +1,5 @@
 /**
- * The history screen's cache (design "Attendance app" table, `HistoryScreen`: "Cached copy in
+ * The Timesheet's cache (design "Attendance app" table: "Cached copy in
  * SQLite for display only", R4.10, R9.3): the worker's own punches of the last 31 calendar days,
  * as the server last answered them, so the screen can still show them when the server is not
  * reachable. It is never a source of truth: every open of the screen reads the server first and
@@ -18,19 +18,30 @@
  * not reachable (worker-app R6.7). {@link upsert} (a queued punch the sync worker got answered) is
  * not a fetch and leaves it alone; {@link clear} removes it with the rows.
  *
+ * `timesheet_cache` holds the last two months of the Timesheet as the server answered them, for
+ * reading without network ({@link saveTimesheet}).
+ *
  * The table lives in the same SQLite file as the offline queue (`QUEUE_DB_NAME`), so the one
  * `deleteQueue` step of `PairingStore.wipe()` removes both (R3.3, R9.6); log out keeps the file
  * and calls {@link clear} instead (worker-app R9.5). Pure apart from the injected
  * {@link SqlDatabase}: the phone passes the queue's `expo-sqlite` connection
  * (`src/queue/expoDb.ts`), tests pass `MemoryDatabase`.
  */
-import type { PunchDirection, PunchResponse } from '@stockkart/attendance-protocol';
+import type {
+  PunchDirection,
+  PunchResponse,
+  WorkerTimesheetResponse,
+} from '@stockkart/attendance-protocol';
 
 import type { SqlDatabase } from '../queue/db';
 import { kolkataDate, kolkataTime, parseInstant } from './kolkataDates';
 
 export const PUNCH_HISTORY_TABLE = 'punch_history';
 export const PUNCH_HISTORY_META_TABLE = 'punch_history_meta';
+export const TIMESHEET_TABLE = 'timesheet_cache';
+
+/** Months of the timesheet kept for reading without network: the newest ones. */
+export const MAX_CACHED_TIMESHEETS = 2;
 
 /** The one `punch_history_meta` key: epoch ms of the last server answer stored. */
 const FETCHED_AT_KEY = 'fetched_at';
@@ -53,6 +64,11 @@ CREATE INDEX IF NOT EXISTS punch_history_newest ON ${PUNCH_HISTORY_TABLE} (punch
 CREATE TABLE IF NOT EXISTS ${PUNCH_HISTORY_META_TABLE} (
   key TEXT PRIMARY KEY NOT NULL,
   value_ms INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS ${TIMESHEET_TABLE} (
+  period TEXT PRIMARY KEY NOT NULL,
+  body TEXT NOT NULL,
+  saved_at INTEGER NOT NULL
 );
 `;
 
@@ -79,6 +95,13 @@ interface PunchHistoryRow {
   direction: PunchDirection;
   flags: string;
   saved_at: number;
+}
+
+/** A month of the timesheet as the server last answered it. */
+export interface CachedTimesheet {
+  sheet: WorkerTimesheetResponse;
+  /** Epoch ms (phone clock) of that answer: the "Last updated 09:40" line. */
+  savedAt: number;
 }
 
 export interface HistoryCacheOptions {
@@ -207,6 +230,47 @@ export class HistoryCache {
     await this.ready();
     await this.db.runAsync(`DELETE FROM ${PUNCH_HISTORY_TABLE}`, []);
     await this.db.runAsync(`DELETE FROM ${PUNCH_HISTORY_META_TABLE}`, []);
+    await this.db.runAsync(`DELETE FROM ${TIMESHEET_TABLE}`, []);
+  }
+
+  /**
+   * Stores a month as the server answered it and keeps the newest {@link MAX_CACHED_TIMESHEETS}.
+   * The saved punches go: the timesheet has them, so nothing older stays on the phone.
+   */
+  async saveTimesheet(sheet: WorkerTimesheetResponse): Promise<void> {
+    await this.ready();
+    await this.db.withTransactionAsync(async () => {
+      await this.db.runAsync(`DELETE FROM ${PUNCH_HISTORY_TABLE}`, []);
+      await this.db.runAsync(`DELETE FROM ${TIMESHEET_TABLE} WHERE period = ?`, [sheet.period]);
+      await this.db.runAsync(
+        `INSERT INTO ${TIMESHEET_TABLE} (period, body, saved_at) VALUES (?, ?, ?)`,
+        [sheet.period, JSON.stringify(sheet), this.now()],
+      );
+      const rows = await this.db.getAllAsync<{ period: string }>(
+        `SELECT period FROM ${TIMESHEET_TABLE} ORDER BY period DESC`,
+        [],
+      );
+      for (const old of rows.slice(MAX_CACHED_TIMESHEETS)) {
+        await this.db.runAsync(`DELETE FROM ${TIMESHEET_TABLE} WHERE period = ?`, [old.period]);
+      }
+    });
+  }
+
+  /** The saved month, or null when none is stored or the row is unreadable. */
+  async timesheet(period: string): Promise<CachedTimesheet | null> {
+    await this.ready();
+    const row = await this.db.getFirstAsync<{ body: string; saved_at: number }>(
+      `SELECT * FROM ${TIMESHEET_TABLE} WHERE period = ?`,
+      [period],
+    );
+    if (!row) {
+      return null;
+    }
+    try {
+      return { sheet: JSON.parse(row.body) as WorkerTimesheetResponse, savedAt: row.saved_at };
+    } catch {
+      return null;
+    }
   }
 
   private ready(): Promise<void> {

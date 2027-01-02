@@ -11,6 +11,8 @@ import type {
   PairingCodeResponse,
   PairingStateResponse,
   ProfileChangeRequestResponse,
+  PunchStaffCardRequest,
+  ScannedStaffCardResponse,
 } from '@stockkart/attendance-protocol';
 
 import type { AppDeps } from '../src/app/deps';
@@ -49,6 +51,7 @@ export function teamState(permissions: string[] = ALL_PERMISSIONS): StoredWorker
       shopName: 'Fix Test Store',
       permissions,
       modules: [
+        'SCAN_CARD',
         'APPROVALS',
         'TEAM_TODAY',
         'LEAVE_CALENDAR',
@@ -314,8 +317,24 @@ export const ADVANCES: TeamAdvance[] = [
   },
 ];
 
+export const CARD: ScannedStaffCardResponse = {
+  employeeId: 'e7',
+  code: 'EMP-007',
+  name: 'Mohan Das',
+  nextDirection: 'IN',
+  sessions: [],
+  time: '09:41',
+};
+
 export function teamHarness() {
   const account = {
+    teamScanCard: vi.fn(async () => CARD),
+    teamPunchCard: vi.fn(
+      async (body: PunchStaffCardRequest): Promise<ScannedStaffCardResponse> => ({
+        ...CARD,
+        punched: body.direction,
+      }),
+    ),
     teamLeaveRequests: vi.fn(async (status: string) => ({
       items: status === 'PENDING' ? [LEAVE] : [CANCEL],
       page: { page: 0, size: 100, totalItems: 1, totalPages: 1 },
@@ -404,6 +423,8 @@ export function teamHarness() {
     confirm: vi.fn(async () => true),
   };
   const openUrl = vi.fn(async () => undefined);
-  const deps = { account, openUrl } as unknown as AppDeps;
+  let ids = 0;
+  const randomUUID = () => `uuid-${++ids}`;
+  const deps = { account, openUrl, randomUUID } as unknown as AppDeps;
   return { deps, shell, account, openUrl };
 }

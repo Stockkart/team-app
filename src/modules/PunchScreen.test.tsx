@@ -258,11 +258,12 @@ function harness(
   };
 }
 
-function renderPunch(h: Harness, enabled = true) {
+function renderPunch(h: Harness, enabled = true, startPunch?: 'IN' | 'OUT') {
   return renderThemed(
     <PunchScreen
       deps={h.deps}
       enabled={enabled}
+      startPunch={startPunch}
       onHaveCode={h.onHaveCode}
       onUnpaired={h.onUnpaired}
       onSignerError={h.onSignerError}
@@ -594,6 +595,36 @@ describe('PunchScreen, enabled (R7.6, R7.10–R7.13)', () => {
     renderPunch(h);
     await waitFor(() => expect(h.onUnpaired).toHaveBeenCalledTimes(1));
     expect(h.wipe).toHaveBeenCalledTimes(1);
+  });
+
+  it('started from Home: the punch runs once, after /me has answered', async () => {
+    const h = harness([ME, { ...ME, ...IN_0912 }], [stored(['Checked in at 09:12'])]);
+    renderPunch(h, true, 'IN');
+    expect(h.run).not.toHaveBeenCalled();
+    await waitFor(() => expect(outcomeCard().textContent).toContain('Checked in at 09:12'));
+    await screen.findByRole('button', { name: CHECK_OUT });
+    expect(h.run).toHaveBeenCalledTimes(1);
+    expect(h.run).toHaveBeenCalledWith({ directionGuess: 'IN' });
+  });
+
+  it('started from Home with an old state: the other punch is never made', async () => {
+    const h = harness([{ ...ME, ...IN_0912 }]);
+    renderPunch(h, true, 'IN');
+    await screen.findByRole('button', { name: CHECK_OUT });
+    expect(h.run).not.toHaveBeenCalled();
+  });
+
+  it('started from Home when check-in is not possible or not enabled: nothing is sent', async () => {
+    const closed = harness([{ ...ME, canPunch: false, reason: 'Your shop is closed today.' }]);
+    renderPunch(closed, true, 'IN');
+    await screen.findByTestId('punch-screen-reason');
+    expect(closed.run).not.toHaveBeenCalled();
+    cleanup();
+
+    const notPaired = harness([]);
+    renderPunch(notPaired, false, 'IN');
+    await screen.findByTestId('attendance-code');
+    expect(notPaired.run).not.toHaveBeenCalled();
   });
 
   it('a /me refusal that is not an unpair is a danger card and the button still works', async () => {

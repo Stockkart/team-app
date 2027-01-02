@@ -18,6 +18,7 @@ export interface TeamModuleDef {
   label: StringId;
   /** The route the tile opens. */
   screen:
+    | 'TeamScanCard'
     | 'TeamApprovals'
     | 'TeamToday'
     | 'TeamEmployees'
@@ -26,9 +27,18 @@ export interface TeamModuleDef {
     | 'TeamPayroll'
     | 'TeamAdvances';
   tint: ModuleTileTint;
+  /** A full-width tile with this line under its label; the others are half tiles. */
+  line?: StringId;
 }
 
 export const TEAM_MODULES: Record<TeamModuleKey, TeamModuleDef> = {
+  SCAN_CARD: {
+    icon: 'scan',
+    label: 'teamModule.scanCard',
+    line: 'teamModule.scanCardLine',
+    screen: 'TeamScanCard',
+    tint: 'accent',
+  },
   APPROVALS: {
     icon: 'check',
     label: 'teamModule.approvals',

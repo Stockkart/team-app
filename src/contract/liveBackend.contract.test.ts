@@ -11,7 +11,7 @@
  * One suite, the worker's whole day: `AccountClient` (Bearer), `AppClient` (envelope), `AuthStore`,
  * `completeSignIn`, `AppStateMachine.resolve` run the way `useAppState` runs it (without React),
  * `PairingFlow` over `WorkerPairingClient` and `ownedPairingStore`, `PunchFlow`, `PunchQueue` +
- * `SyncWorker` (offline path), `loadHistory`, `logout`, `switchAccount`,
+ * `SyncWorker` (offline path), `logout`, `switchAccount`,
  * `removePhone`, `PairingStore`, and the transport for the one request neither client can build
  * (both credentials at once). There is no login-less path (D11): every pairing is redeemed with the
  * Bearer token, and a punch never needs a session (R9.10).
@@ -60,8 +60,8 @@ import {
   type StoredRecord,
 } from '../app/AppStateMachine';
 import type { ConfirmPrompt } from '../app/useAppState';
-import { HistoryCache, type HistoryEntry } from '../history/HistoryCache';
-import { loadHistory } from '../history/loadHistory';
+import { HistoryCache, toHistoryEntry, type HistoryEntry } from '../history/HistoryCache';
+import { historyWindow } from '../history/kolkataDates';
 import type { LocationReader } from '../location/LocationReader';
 import { tilesFor } from '../modules/registry';
 import { ownedPairingStore } from '../pairing/ownedPairingStore';
@@ -869,9 +869,9 @@ describe.skipIf(!BASE_URL)('Stockkart Team ↔ inventory-api live contract', () 
   });
 
   it('GET /attendance-app/punches lists the worker\u2019s own punches, newest first, with the flags (HR R4.10, R8.9)', async () => {
-    const loaded = await loadHistory({ client: priya.client, cache: priya.history });
-    expect(loaded.kind).toBe('server');
-    const entries = (loaded as { entries: HistoryEntry[] }).entries;
+    const { from, to } = historyWindow(Date.now());
+    const punches = await priya.client.getPunches(from, to);
+    const entries = punches.map(toHistoryEntry).filter((e): e is HistoryEntry => e !== null);
     expect(entries).toHaveLength(3);
     const times = entries.map((e) => e.atMs);
     expect(times).toEqual([...times].sort((a, b) => b - a));

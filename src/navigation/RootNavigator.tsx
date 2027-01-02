@@ -67,6 +67,7 @@ import {
   PairScreen,
   PhoneAndPhotoScreen,
   ProfileScreen,
+  ScanCardModule,
   SendNoticesModule,
   SignInScreen,
   StaffProfileScreen,
@@ -361,6 +362,7 @@ function homeGroup(route: Extract<AppRoute, { name: 'Home' }>, ctx: GroupContext
               profile={profile}
               offline={route.offline}
               onOpenModule={(key) => navigation.navigate(MODULE_ROUTE[key])}
+              onPunch={(punch) => navigation.navigate(ROUTES.Attendance, { punch })}
               onOpenNotifications={() => navigation.navigate(ROUTES.Notifications)}
             />
           </Refocus>
@@ -374,18 +376,20 @@ function homeGroup(route: Extract<AppRoute, { name: 'Home' }>, ctx: GroupContext
               shell={shell}
               onBack={() => navigation.popTo(ROUTES.Home)}
               onOpenModule={(key) => navigation.navigate(MODULE_ROUTE[key])}
+              onOpenTimesheetDay={(date) => navigation.navigate(ROUTES.History, { date })}
               onOpenMarkRequest={() => navigation.navigate(ROUTES.MarkRequest)}
             />
           </Refocus>
         )}
       </Stack.Screen>
       <Stack.Screen name={ROUTES.Attendance}>
-        {({ navigation }) => (
+        {({ navigation, route: current }) => (
           <Refocus shell={shell}>
             <AttendanceModule
               deps={deps}
               shell={shell}
               state={state}
+              startPunch={current.params?.punch}
               onHaveCode={() => navigation.navigate(ROUTES.Pair)}
               onBack={() => navigation.popTo(ROUTES.Home)}
               onAskMark={() => navigation.navigate(ROUTES.MarkRequest)}
@@ -424,11 +428,13 @@ function homeGroup(route: Extract<AppRoute, { name: 'Home' }>, ctx: GroupContext
         )}
       </Stack.Screen>
       <Stack.Screen name={ROUTES.History}>
-        {({ navigation }) => (
+        {({ navigation, route: current }) => (
           <Refocus shell={shell}>
             <HistoryModule
               deps={deps}
               shell={shell}
+              joinDate={state.employee?.joinDate}
+              date={current.params?.date}
               onBack={() => navigation.popTo(ROUTES.Home)}
               onAskMark={() => navigation.navigate(ROUTES.MarkRequest)}
             />
@@ -458,6 +464,18 @@ function homeGroup(route: Extract<AppRoute, { name: 'Home' }>, ctx: GroupContext
         {({ navigation }) => (
           <Refocus shell={shell}>
             <NoticesModule deps={deps} shell={shell} onBack={() => navigation.popTo(ROUTES.Home)} />
+          </Refocus>
+        )}
+      </Stack.Screen>
+      <Stack.Screen name={ROUTES.TeamScanCard}>
+        {({ navigation }) => (
+          <Refocus shell={shell}>
+            <ScanCardModule
+              deps={deps}
+              shell={shell}
+              managerName={profile?.name}
+              onBack={() => navigation.popTo(ROUTES.Home)}
+            />
           </Refocus>
         )}
       </Stack.Screen>
@@ -606,6 +624,7 @@ const MODULE_ROUTE: Record<
   | 'Notices'
   | 'Pay'
   | 'Profile'
+  | 'TeamScanCard'
   | 'TeamApprovals'
   | 'TeamToday'
   | 'TeamEmployees'
@@ -620,6 +639,7 @@ const MODULE_ROUTE: Record<
   NOTICES: ROUTES.Notices,
   PAY: ROUTES.Pay,
   PROFILE: ROUTES.Profile,
+  SCAN_CARD: ROUTES.TeamScanCard,
   APPROVALS: ROUTES.TeamApprovals,
   TEAM_TODAY: ROUTES.TeamToday,
   EMPLOYEES: ROUTES.TeamEmployees,

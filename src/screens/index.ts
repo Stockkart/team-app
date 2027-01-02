@@ -8,8 +8,7 @@
  *
  * The HR-module screens keep their exports: `Pair` and `Consent` are the Stockkart Team app's pairing
  * screens too (R7.2, over `WorkerPairingClient`, with the account's names through `identity`);
- * the punch home is the Enabled state of the Attendance module (R7.1); the history list is the
- * body of `HistoryModule` (R7.9); the settings screen is no longer mounted (Profile holds "Remove
+ * the punch home is the Enabled state of the Attendance module (R7.1); the settings screen is no longer mounted (Profile holds "Remove
  * this phone", R7.7) but stays exported for its tests.
  */
 
@@ -35,6 +34,7 @@ export { TeamTodayModule, type TeamTodayModuleProps } from '../modules/TeamToday
 export { AdvancesModule, type AdvancesModuleProps } from '../modules/AdvancesModule';
 export { LeaveCalendarModule, type LeaveCalendarModuleProps } from '../modules/LeaveCalendarModule';
 export { PayrollStatusModule, type PayrollStatusModuleProps } from '../modules/PayrollStatusModule';
+export { ScanCardModule, type ScanCardModuleProps } from '../modules/ScanCardModule';
 export { SendNoticesModule, type SendNoticesModuleProps } from '../modules/SendNoticesModule';
 export { PayModule, type PayModuleProps } from '../modules/PayModule';
 export { ProfileScreen, type ProfileScreenProps } from '../profile/ProfileScreen';
@@ -44,13 +44,11 @@ export {
   type CompleteProfileScreenProps,
 } from '../profile/CompleteProfileScreen';
 
-// --- HR-module screens (pairing; the punch home and history list behind the modules) ---
+// --- HR-module screens (pairing; the punch home behind the Attendance module) ---
 export { PAIR_ROUTE, PairScreen } from './PairScreen';
 export type { PairRouteParams, PairingConsentParams } from './PairScreen';
 export { CONSENT_ROUTE, ConsentScreen } from './ConsentScreen';
 export type { ConsentRouteParams } from './ConsentScreen';
-export { HISTORY_FROM_CACHE, HistoryScreen, lastUpdatedLine } from './HistoryScreen';
-export type { HistoryScreenDeps, HistoryScreenProps } from './HistoryScreen';
 export { REMOVE_PHONE, REMOVE_PHONE_CONFIRM, SettingsScreen } from './SettingsScreen';
 export type { SettingsScreenDeps, SettingsScreenProps } from './SettingsScreen';
 export { StaffProfileScreen, type StaffProfileScreenProps } from '../profile/StaffProfileScreen';
